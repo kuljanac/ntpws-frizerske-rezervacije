@@ -17,8 +17,8 @@ Web aplikacija koja omogućuje pregled frizerskih usluga i dostupnih termina te 
 
 ## Lokalni razvoj
 
-1. Pokrenuti bazu: `docker compose up -d`
-2. Backend: `cd backend && mvn spring-boot:run`
+1. Instalirati i pokrenuti PostgreSQL lokalno (bez Dockera), zatim kreirati bazu `salon` i korisnika prema `.env.example`.
+2. Backend: `cd backend && mvn spring-boot:run` (podesiti DB_URL, DB_USERNAME i DB_PASSWORD kroz environment varijable)
 3. Frontend: `cd frontend && npm install && npm run dev`
 
 Backend: `http://localhost:8080` — Frontend: `http://localhost:5173`.
@@ -31,6 +31,6 @@ Backend: `http://localhost:8080` — Frontend: `http://localhost:5173`.
 
 ## Status
 
-Početni kostur projekta i osnovni API za usluge, djelatnike, dostupnost i rezervacije. Autentifikacija i autorizacija, CMS, Google Calendar i dodatna funkcionalnost tek trebaju implementaciju i testove prije predaje.
+Početna dokumentacija i struktura repozitorija; implementacija API-ja je u pripremi. Autentifikacija i autorizacija, CMS, Google Calendar i dodatna funkcionalnost tek trebaju implementaciju i testove prije predaje.
 
 Ne dodavati `.env`, stvarne lozinke, tokene ili osobne podatke u Git.
