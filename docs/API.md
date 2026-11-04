@@ -78,7 +78,7 @@ HTTP Basic namijenjen je demonstraciji i smije se koristiti preko interneta samo
 - Stranični prikaz administrativnih rezervacija (trenutačno limit 100)
 - REST API za CMS: vijesti, kategorije, nacrti i pretraživanje (Tomislav)
 - Sinkronizacija s Google Calendar API-jem (Tomislav)
-- OpenAPI strojno čitljivi ugovor i JSON Schema
+- Pregled i validacija već pripremljenih dokumenata: `docs/openapi.yaml`, `docs/schemas/booking-request.schema.json` i `docs/ER_DIAGRAM.md`
 - Produkcijska prijava, rate limiting, e-mail potvrda i obrada osobnih podataka
 
 **Napomena za frontend:** lista slobodnih termina može zastarjeti. Nakon HTTP 409 ponovno učitati `/api/availability`.
