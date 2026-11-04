@@ -1,0 +1,372 @@
+openapi: 3.0.3
+info:
+  title: Rezervacije frizerskih usluga
+  version: 0.2.0
+  description: >
+    Samostalni projekt TVZ. Ovo je ugovor za implementirani backend;
+    dio administracije i autentifikacije nalazi se u PR #2.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Public
+  - name: Authentication
+  - name: Administration
+paths:
+  /api/services:
+    get:
+      tags: [Public]
+      summary: Popis aktivnih usluga
+      responses:
+        '200':
+          description: Aktivne usluge
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Service' }
+  /api/employees:
+    get:
+      tags: [Public]
+      summary: Popis aktivnih frizera
+      parameters:
+        - in: query
+          name: serviceId
+          required: false
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        '200':
+          description: Aktivni frizeri
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Employee' }
+  /api/availability:
+    get:
+      tags: [Public]
+      summary: Slobodni termini za frizera, uslugu i datum
+      parameters:
+        - in: query
+          name: employeeId
+          required: true
+          schema: { type: integer, format: int64, minimum: 1 }
+        - in: query
+          name: serviceId
+          required: true
+          schema: { type: integer, format: int64, minimum: 1 }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Slobodni intervali
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Slot' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/bookings:
+    post:
+      tags: [Public]
+      summary: Kreiranje rezervacije
+      description: Validacija rasporeda i konkurentnih zahtjeva na backendu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookingRequest' }
+      responses:
+        '201':
+          description: Rezervacija potvrđena
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookingResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Registracija novog CUSTOMER računa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Korisnik registriran
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      summary: Prijavljeni korisnik
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: Podaci prijavljenog računa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '401': { description: Potrebna prijava }
+  /api/admin/services:
+    post:
+      tags: [Administration]
+      summary: Unos usluge (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '201':
+          description: Stvorena usluga
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '401': { description: Potrebna prijava }
+        '403': { description: Potrebna uloga ADMIN }
+  /api/admin/services/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Administration]
+      summary: Promjena usluge (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '200': { description: Usluga promijenjena }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Administration]
+      summary: Deaktivacija usluge (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Usluga deaktivirana }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/employees:
+    post:
+      tags: [Administration]
+      summary: Unos djelatnika (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeInput' }
+      responses:
+        '201':
+          description: Djelatnik kreiran
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+  /api/admin/employees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Administration]
+      summary: Promjena imena djelatnika (ADMIN)
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmployeeInput' }
+      responses:
+        '200': { description: Djelatnik promijenjen }
+    delete:
+      tags: [Administration]
+      summary: Deaktivacija djelatnika (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Djelatnik deaktiviran }
+  /api/admin/employees/{employeeId}/services/{serviceId}:
+    parameters:
+      - { in: path, name: employeeId, required: true, schema: { type: integer, format: int64 } }
+      - { in: path, name: serviceId, required: true, schema: { type: integer, format: int64 } }
+    post:
+      tags: [Administration]
+      summary: Dodavanje usluge djelatniku
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Usluga dodijeljena ili je već dodijeljena }
+    delete:
+      tags: [Administration]
+      summary: Uklanjanje dodjele usluge
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Dodjela uklonjena }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/admin/employees/{employeeId}/hours/{day}:
+    parameters:
+      - { in: path, name: employeeId, required: true, schema: { type: integer, format: int64 } }
+      - { in: path, name: day, required: true, schema: { type: integer, minimum: 1, maximum: 7 } }
+    put:
+      tags: [Administration]
+      summary: Radno vrijeme za ISO dan
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HoursInput' }
+      responses:
+        '200': { description: Radno vrijeme spremljeno }
+    delete:
+      tags: [Administration]
+      summary: Uklanjanje radnog vremena za dan
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Radno vrijeme uklonjeno }
+  /api/admin/bookings:
+    get:
+      tags: [Administration]
+      summary: Zadnjih 100 rezervacija (ADMIN, osobni podaci)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200':
+          description: Rezervacije
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminBooking' }
+  /api/admin/bookings/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Administration]
+      summary: Otkazivanje aktivne rezervacije (ADMIN)
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { description: Rezervacija otkazana }
+        '409': { $ref: '#/components/responses/Conflict' }
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: Za lokalni demo; preko javne mreže isključivo HTTPS.
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+  responses:
+    BadRequest:
+      description: Neispravan zahtjev
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: Resurs nije pronađen
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Conflict:
+      description: Poslovni konflikt
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        status: { type: integer }
+        message: { type: string }
+        timestamp: { type: string, format: date-time }
+    Service:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        durationMinutes: { type: integer }
+        priceEur: { type: number }
+    Employee:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        displayName: { type: string }
+    Slot:
+      type: object
+      properties:
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+    BookingRequest:
+      type: object
+      required: [employeeId, serviceId, customerName, customerEmail, startsAt]
+      properties:
+        employeeId: { type: integer, format: int64, minimum: 1 }
+        serviceId: { type: integer, format: int64, minimum: 1 }
+        customerName: { type: string, maxLength: 160 }
+        customerEmail: { type: string, format: email, maxLength: 254 }
+        customerPhone: { type: string, maxLength: 40, nullable: true }
+        startsAt: { type: string, format: date-time }
+    BookingResponse:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        employeeId: { type: integer, format: int64 }
+        serviceId: { type: integer, format: int64 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, example: CONFIRMED }
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 12, maxLength: 72 }
+    Account:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        role: { type: string, enum: [CUSTOMER, EMPLOYEE, EDITOR, ADMIN] }
+    ServiceInput:
+      type: object
+      required: [name, durationMinutes, priceEur]
+      properties:
+        name: { type: string, maxLength: 160 }
+        description: { type: string, maxLength: 500 }
+        durationMinutes: { type: integer, minimum: 5, maximum: 720 }
+        priceEur: { type: number, minimum: 0 }
+    EmployeeInput:
+      type: object
+      required: [displayName]
+      properties:
+        displayName: { type: string, maxLength: 160 }
+    HoursInput:
+      type: object
+      required: [startTime, endTime]
+      properties:
+        startTime: { type: string, example: "09:00" }
+        endTime: { type: string, example: "17:00" }
+    Created:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+    AdminBooking:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        employeeId: { type: integer, format: int64 }
+        serviceId: { type: integer, format: int64 }
+        customerName: { type: string }
+        customerEmail: { type: string, format: email }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string }
