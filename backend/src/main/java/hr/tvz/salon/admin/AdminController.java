@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
-import java.net.URI;
 import java.time.LocalTime;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,7 +41,7 @@ public class AdminController {
             "VALUES (?, ?, ?, ?, TRUE) RETURNING id", Long.class,
             input.name().trim(), input.description(), input.durationMinutes(), input.priceEur()
         );
-        return ResponseEntity.created(URI.create("/api/services")).body(new Created(id));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Created(id));
     }
 
     @PutMapping("/services/{id}")
@@ -64,7 +63,7 @@ public class AdminController {
             "INSERT INTO employees (display_name, active) VALUES (?, TRUE) RETURNING id",
             Long.class, input.displayName().trim()
         );
-        return ResponseEntity.created(URI.create("/api/employees")).body(new Created(id));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Created(id));
     }
 
     @PutMapping("/employees/{id}")
@@ -96,8 +95,12 @@ public class AdminController {
 
     @DeleteMapping("/employees/{employeeId}/services/{serviceId}")
     public void unassignService(@PathVariable long employeeId, @PathVariable long serviceId) {
-        jdbc.update("DELETE FROM employee_services WHERE employee_id = ? AND service_id = ?",
-                    employeeId, serviceId);
+        try {
+            jdbc.update("DELETE FROM employee_services WHERE employee_id = ? AND service_id = ?",
+                        employeeId, serviceId);
+        } catch (DataIntegrityViolationException ex) {
+            throw new BookingException(HttpStatus.CONFLICT, "Dodjela se koristi u postojećim rezervacijama");
+        }
     }
 
     @PutMapping("/employees/{employeeId}/hours/{day}")
