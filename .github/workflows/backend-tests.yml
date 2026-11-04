@@ -24,5 +24,17 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Run unit and MVC tests
+      - name: Start native PostgreSQL for integration tests
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql
+          sudo service postgresql start
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER salon WITH PASSWORD 'ci-test-only-password'"
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE salon OWNER salon"
+      - name: Run MVC, security and PostgreSQL integration tests
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/salon
+          DB_USERNAME: salon
+          DB_PASSWORD: ci-test-only-password
         run: mvn -B test
