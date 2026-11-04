@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schema/booking-request.schema.json",
+  "title": "BookingRequest",
+  "description": "Javni zahtjev za rezervaciju frizerske usluge",
+  "type": "object",
+  "required": [
+    "employeeId",
+    "serviceId",
+    "customerName",
+    "customerEmail",
+    "startsAt"
+  ],
+  "properties": {
+    "employeeId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "serviceId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "customerName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "\\S"
+    },
+    "customerEmail": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 254
+    },
+    "customerPhone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 40
+    },
+    "startsAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 s vremenskim pomakom, npr. 2026-12-01T10:00:00+01:00"
+    }
+  }
+}
