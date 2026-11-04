@@ -125,6 +125,45 @@ class BookingIntegrationTest {
     }
 
     @Test
+    void administratorCanChangeHoursAndCancelBooking() throws Exception {
+        String admin = "manager-" + System.nanoTime() + "@example.com";
+        String password = "test-admin-password-12345";
+        jdbc.update("INSERT INTO app_users (email, password_hash, role) VALUES (?, ?, 'ADMIN')",
+                    admin, passwordEncoder.encode(password));
+
+        var zone = ZoneId.of("Europe/Zagreb");
+        LocalDate day = LocalDate.now(zone).plusDays(7);
+        int weekday = day.getDayOfWeek().getValue();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+               .put("/api/admin/employees/" + employeeId + "/hours/" + weekday)
+               .with(httpBasic(admin, password))
+               .contentType(MediaType.APPLICATION_JSON)
+               .content("{\\"startTime\\":\\"08:00\\",\\"endTime\\":\\"18:00\\"}"))
+           .andExpect(status().isOk());
+
+        var start = day.atTime(10, 0).atZone(zone).toOffsetDateTime();
+        String bookingJson = "{\\"employeeId\\":" + employeeId
+                + ",\\"serviceId\\":" + serviceId
+                + ",\\"customerName\\":\\"Ana Test\\",\\"customerEmail\\":\\"ana@example.com\\""
+                + ",\\"startsAt\\":\\"" + start + "\\"}";
+        mvc.perform(post("/api/bookings")
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(bookingJson))
+           .andExpect(status().isCreated());
+
+        Long id = jdbc.queryForObject(
+            "SELECT id FROM appointments WHERE employee_id = ? ORDER BY id DESC LIMIT 1",
+            Long.class, employeeId);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/admin/bookings/" + id + "/cancel")
+                .with(httpBasic(admin, password)))
+           .andExpect(status().isOk());
+
+        assertEquals("CANCELLED",
+            jdbc.queryForObject("SELECT status FROM appointments WHERE id = ?", String.class, id));
+    }
+
+    @Test
     void publicRegistrationCannotSetAdminRole() throws Exception {
         String email = "new-" + System.nanoTime() + "@example.com";
         mvc.perform(post("/api/auth/register")
