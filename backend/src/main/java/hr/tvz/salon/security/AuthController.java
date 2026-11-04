@@ -5,7 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import java.net.URI;
 import java.security.Principal;
 import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
@@ -41,7 +40,7 @@ public class AuthController {
                 "INSERT INTO app_users (email, password_hash, role) VALUES (?, ?, 'CUSTOMER') RETURNING id",
                 Long.class, email, encoder.encode(request.password())
             );
-            return ResponseEntity.created(URI.create("/api/auth/me"))
+            return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new RegistrationResponse(id, email, "CUSTOMER"));
         } catch (DuplicateKeyException ex) {
             throw new BookingException(HttpStatus.CONFLICT, "E-mail je već registriran");
