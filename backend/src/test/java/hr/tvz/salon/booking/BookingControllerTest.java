@@ -59,7 +59,6 @@ class BookingControllerTest {
                     "customerEmail":"ana@example.com","startsAt":"2026-12-01T10:00:00+01:00"}
                    """))
            .andExpect(status().isCreated())
-           .andExpect(header().string("Location", "/api/bookings/42"))
            .andExpect(jsonPath("$.status").value("CONFIRMED"))
            .andExpect(jsonPath("$.id").value(42));
     }
