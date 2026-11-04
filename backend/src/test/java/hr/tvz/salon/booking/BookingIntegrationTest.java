@@ -138,14 +138,17 @@ class BookingIntegrationTest {
                .put("/api/admin/employees/" + employeeId + "/hours/" + weekday)
                .with(httpBasic(admin, password))
                .contentType(MediaType.APPLICATION_JSON)
-               .content("{\\"startTime\\":\\"08:00\\",\\"endTime\\":\\"18:00\\"}"))
+               .content("""
+                   {"startTime":"08:00","endTime":"18:00"}
+                   """))
            .andExpect(status().isOk());
 
-        var start = day.atTime(10, 0).atZone(zone).toOffsetDateTime();
-        String bookingJson = "{\\"employeeId\\":" + employeeId
-                + ",\\"serviceId\\":" + serviceId
-                + ",\\"customerName\\":\\"Ana Test\\",\\"customerEmail\\":\\"ana@example.com\\""
-                + ",\\"startsAt\\":\\"" + start + "\\"}";
+        var startTime = day.atTime(10, 0).atZone(zone).toOffsetDateTime();
+        String bookingJson = """
+            {"employeeId":%d,"serviceId":%d,"customerName":"Ana Test",
+             "customerEmail":"ana@example.com","startsAt":"%s"}
+            """.formatted(employeeId, serviceId, startTime);
+
         mvc.perform(post("/api/bookings")
               .contentType(MediaType.APPLICATION_JSON)
               .content(bookingJson))
