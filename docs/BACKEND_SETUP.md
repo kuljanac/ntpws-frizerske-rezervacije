@@ -1,24 +1,36 @@
-# Backend - upute za pokretanje (Marino)
+# Backend – lokalno pokretanje i demonstracija
 
-Ovo je samostalni Java 17 / Spring Boot / PostgreSQL backend za projekt iz kolegija.
-Ne koristi Docker.
+Tehnologija: Java 17, Spring Boot, Spring JDBC, PostgreSQL, Flyway, Spring Security.
+Ne treba Docker.
 
 ## Preduvjeti
-
-- Java JDK 17 ili noviji
+- Java 17+
 - Maven 3.9+
-- PostgreSQL 15+ (lokalno)
-- Kreirana baza i korisnik s ovlastima za tablice i CREATE EXTENSION btree_gist
+- PostgreSQL 15+ instaliran lokalno
 
-Primjer SQL-a u psql-u, kao administratorski korisnik:
+Kao PostgreSQL administrator (zamijeni lozinku svojom, ne spremaj je u Git):
 
 ```sql
-CREATE USER salon WITH PASSWORD 'promijeni-ovu-lozinku';
+CREATE USER salon WITH PASSWORD 'LOKALNA_LOZINKA';
 CREATE DATABASE salon OWNER salon;
 ```
 
-Za lokalni razvoj postavi varijable okoline `DB_URL`,
-`DB_USERNAME` i `DB_PASSWORD`. Nemoj spremati lozinke u Git.
+Flyway prilikom pokretanja primjenjuje `V1__init.sql` i `V2__users.sql`.
+Za migraciju `btree_gist` korisnik mora imati odgovarajuća prava.
+
+Postavi varijable okoline prije pokretanja:
+
+| Varijabla | Značenje |
+| --- | --- |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/salon` |
+| `DB_USERNAME` | PostgreSQL korisnik `salon` |
+| `DB_PASSWORD` | Lokalna lozinka iz baze |
+| `SALON_ADMIN_EMAIL` | Admin e-mail za inicijalizaciju, opcionalno |
+| `SALON_ADMIN_PASSWORD` | Admin lozinka, minimalno 12 znakova, opcionalno |
+
+Admin račun se dodaje samo ako su obje `SALON_ADMIN_*` varijable postavljene;
+postojeći račun se ne pregazi. Bez ovih varijabli aplikacija radi, ali nema
+administratora za pozivanje `/api/admin/**`. Nemoj stavljati stvarne lozinke u Git.
 
 ```bash
 cd backend
@@ -26,48 +38,53 @@ mvn test
 mvn spring-boot:run
 ```
 
-Flyway pri startu primjenjuje postojeći `V1__init.sql`.
-Povezivanje s bazom i migracija moraju uspjeti prije korištenja API-ja.
+U testovima za `mvn test` koristi se **stvarna PostgreSQL baza**.
+GitHub Actions na Ubuntu runneru podiže lokalni PostgreSQL; lokalno ti mora raditi
+PostgreSQL i vrijediti `DB_*` varijable.
 
-## Dostupne rute
+## Javni REST API
 
-| Metoda | Ruta | Namjena |
-| --- | --- | --- |
-| GET | /api/services | Aktivne usluge |
-| GET | /api/employees | Aktivni djelatnici |
-| GET | /api/employees?serviceId=1 | Djelatnici koji rade uslugu |
-| GET | /api/availability?employeeId=1&serviceId=1&date=2026-12-01 | Slobodni slotovi |
-| POST | /api/bookings | Kreiranje rezervacije |
+- `GET /api/services`
+- `GET /api/employees`
+- `GET /api/employees?serviceId=1`
+- `GET /api/availability?employeeId=1&serviceId=1&date=2026-12-01`
+- `POST /api/bookings`
+- `POST /api/auth/register`
+- `GET /api/auth/me` — HTTP Basic prijava
 
-Primjer POST zahtjeva:
+Primjer `POST /api/bookings`:
 
 ```json
 {
-  "employeeId": 1,
-  "serviceId": 1,
+  "employeeId": 1001,
+  "serviceId": 1001,
   "customerName": "Ana Anic",
   "customerEmail": "ana@example.com",
-  "customerPhone": "+385991234567",
   "startsAt": "2026-12-01T10:00:00+01:00"
 }
 ```
 
-Povrat: HTTP 201 i podaci o rezervaciji (bez osobnih podataka).
-Pogreška ulaza: HTTP 400; nedostupna usluga/djelatnik: HTTP 404;
-zauzet termin: HTTP 409.
+Za demonstraciju kreiraj testne usluge, djelatnike i rasporede preko
+`/api/admin/**` ili ručno pokreni `docs/demo_seed.sql` na praznoj razvojnoj bazi.
+Ostali pozivi opisani su u `docs/API.md`.
 
 ## Sigurnost i ograničenja
 
-- Vrijeme rezervacije server računa iz trajanja usluge, ne prima proizvoljan kraj od klijenta.
-- Server provjerava je li zaposlenik aktivan, radi li odabranu uslugu, je li vrijeme u budućnosti i nalazi li se unutar radnog vremena.
-- Rezervacije se serijaliziraju zaključavanjem retka zaposlenika (`FOR UPDATE`), uz PostgreSQL exclusion constraint protiv preklapanja.
-- Termini se računaju u vremenskoj zoni Europe/Zagreb, a spremaju kao instanti u `TIMESTAMPTZ`.
-- Prikaz slobodnih termina nije garancija: drugi korisnik može rezervirati isti slot prije potvrde; pri rezervaciji se zato ponovno validira.
-- Ovo je samo prvi javni MVP. Autentifikacija, rate limiting, admin CRUD, odsutnosti, testiranje na pravom PostgreSQL-u i Google Calendar još nisu implementirani.
-- Trenutačni endpoint za unos rezervacije je javan, što je prikladno samo za lokalni razvoj; za javnu objavu treba uvesti zaštitu od automatiziranih prijava i pravila obrade osobnih podataka.
-- Ne koristiti stvarne podatke korisnika u demonstraciji.
+- Korisnik se registrira isključivo kao CUSTOMER, lozinka je BCrypt hash.
+- Admin endpointi zahtijevaju ADMIN ulogu.
+- HTML/React radi na `http://localhost:5173` i taj se origin koristi za CORS u lokalnom razvoju.
+- Koristi HTTP Basic samo za lokalni demo; na javnoj mreži obavezan je HTTPS.
+- Javni `POST /api/bookings` zasad nema zaštitu od botova ni rate limiting, zato ga nemoj javno izlagati.
+- Termini se normaliziraju na `Europe/Zagreb` i pohranjuju u PostgreSQL TIMESTAMPTZ.
+- Server računa završetak rezervacije iz trajanja usluge.
+- Baza sprječava dvostruke aktivne rezervacije istog djelatnika.
+- Termin iz `/api/availability` može postati zauzet; backend vraća 409.
+- Admin može deaktivirati frizera/uslugu bez brisanja povijesti rezervacija.
+- Ne unositi osobne podatke stvarnih klijenata u demo.
 
-## Demonstracija bez stvarnih korisničkih podataka
+## Sljedeće prije produkcije i završne predaje
 
-U `docs/demo_seed.sql` nalazi se primjer testnih usluga/djelatnika/radnog vremena.
-Pokreni skriptu ručno nakon uspješne Flyway migracije; nije automatski seed.
+OAuth/session/JWT ili dogovorena React prijava, e-mail potvrde,
+anti-spam/rate limiting, odsutnosti/godišnji odmori,
+stvarna GDPR pravila i zadržavanje osobnih podataka,
+te CMS i Google Calendar integracija (Tomislav).
