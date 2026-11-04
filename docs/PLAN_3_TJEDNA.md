@@ -43,7 +43,8 @@ Tema: Unos rezervacija za frizerske usluge kroz javnu stranicu
 - [ ] Odlučiti o prijavi za React (HTTP Basic je zasad demonstracijski API način)
 - [ ] Rate limiting, anti-spam, zaštita osobnih podataka i e-mail potvrde za javnu objavu
 - [ ] Povezati React frontend, CMS i Google Calendar API (Tomislav)
-- [ ] OpenAPI/JSON Schema, ER dijagram, više testnih scenarija i demonstracija
+- [x] Nacrti OpenAPI specifikacije, JSON Schema i ER dijagrama
+- [ ] Pregled specifikacije, dodatni testni scenariji i demonstracija
 - [ ] Po potrebi pregled prava CUSTOMER/EMPLOYEE/EDITOR – roles postoje, ali funkcionalnosti još nisu implementirane za sve
 - [ ] Pravila odsutnosti/godišnjih odmora i eventualne promjene termina
 - [ ] Provjeriti da su svi profesorovi obavezni elementi projekta demonstrabilni
