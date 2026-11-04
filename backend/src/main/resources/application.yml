@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/salon}
+    username: ${DB_USERNAME:salon}
+    password: ${DB_PASSWORD:salon}
+  flyway:
+    enabled: true
+server:
+  error:
+    include-message: never
+salon:
+  time-zone: Europe/Zagreb
+  slot-interval-minutes: 15
