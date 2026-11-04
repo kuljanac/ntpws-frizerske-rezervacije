@@ -91,8 +91,10 @@ public class BookingService {
         );
 
         List<SlotResponse> slots = new ArrayList<>();
-        for (LocalTime time = hours.start(); !time.plusMinutes(duration).isAfter(hours.end());
-             time = time.plusMinutes(slotInterval)) {
+        for (int minute = hours.start().toSecondOfDay() / 60;
+             minute + duration <= hours.end().toSecondOfDay() / 60;
+             minute += slotInterval) {
+            LocalTime time = LocalTime.ofSecondOfDay(minute * 60);
             ZonedDateTime localStart = date.atTime(time).atZone(zone);
             // Do not return imaginary local times across a daylight-saving gap.
             if (!localStart.toLocalTime().equals(time)) {
