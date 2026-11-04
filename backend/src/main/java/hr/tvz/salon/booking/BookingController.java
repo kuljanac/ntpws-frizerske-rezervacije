@@ -5,7 +5,6 @@ import hr.tvz.salon.booking.dto.BookingResponse;
 import hr.tvz.salon.booking.dto.SlotResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
-import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -50,6 +49,6 @@ public class BookingController {
     @PostMapping("/bookings")
     public ResponseEntity<BookingResponse> book(@Valid @RequestBody BookingRequest request) {
         BookingResponse response = bookingService.book(request);
-        return ResponseEntity.created(URI.create("/api/bookings/" + response.id())).body(response);
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(response);
     }
 }
