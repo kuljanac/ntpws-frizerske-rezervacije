@@ -29,6 +29,9 @@ Backend: `http://localhost:8080` — Frontend: `http://localhost:5173`.
 - [Pregled API-ja](docs/API.md)
 - [Upute za backend](docs/BACKEND_SETUP.md)
 - [Plan za sljedeća tri tjedna](docs/PLAN_3_TJEDNA.md)
+- [OpenAPI specifikacija](docs/openapi.yaml)
+- [ER dijagram](docs/ER_DIAGRAM.md)
+- [Booking JSON Schema](docs/schemas/booking-request.schema.json)
 - [Model podataka](docs/DATA_MODEL.md)
 
 ## Status
