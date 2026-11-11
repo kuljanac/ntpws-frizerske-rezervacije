@@ -67,6 +67,10 @@ public class BookingService {
     }
 
     public List<SlotResponse> availableSlots(long employeeId, long serviceId, LocalDate date) {
+        return availableSlots(employeeId, serviceId, date, null);
+    }
+
+    List<SlotResponse> availableSlots(long employeeId, long serviceId, LocalDate date, Long excludedId) {
         if (date.isBefore(LocalDate.now(clock.withZone(zone)))) {
             return List.of();
         }
@@ -83,11 +87,11 @@ public class BookingService {
         List<Interval> occupied = jdbc.query(
             "SELECT starts_at, ends_at FROM appointments " +
             "WHERE employee_id = ? AND status IN ('PENDING','CONFIRMED') " +
-            "AND starts_at < ? AND ends_at > ?",
+            "AND starts_at < ? AND ends_at > ? AND id IS DISTINCT FROM ?",
             (rs, i) -> new Interval(
                 rs.getTimestamp("starts_at").toInstant(),
                 rs.getTimestamp("ends_at").toInstant()),
-            employeeId, Timestamp.from(dayEnd), Timestamp.from(dayStart)
+            employeeId, Timestamp.from(dayEnd), Timestamp.from(dayStart), excludedId
         );
 
         // Absences block slots even when no appointment has been entered.
@@ -130,18 +134,43 @@ public class BookingService {
 
     @Transactional
     public BookingResponse book(BookingRequest request) {
+        lockEmployee(request.employeeId());
+        Instant start = request.startsAt().toInstant();
+        Instant end = validateSlot(request.employeeId(), request.serviceId(), start, null);
+        String token = BookingToken.generate();
+        Instant expiresAt = BookingToken.earlier(start, clock.instant().plus(7, ChronoUnit.DAYS));
+        try {
+            Long id = jdbc.queryForObject(
+                """
+                INSERT INTO appointments (employee_id, service_id, customer_name, customer_email,
+                    customer_phone, starts_at, ends_at, status, manage_token_hash, manage_token_expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?) RETURNING id
+                """,
+                Long.class, request.employeeId(), request.serviceId(), request.customerName().trim(),
+                request.customerEmail().trim(), request.customerPhone(), Timestamp.from(start),
+                Timestamp.from(end), BookingToken.hash(token), Timestamp.from(expiresAt)
+            );
+            return new BookingResponse(id, request.employeeId(), request.serviceId(),
+                                       start, end, "CONFIRMED", token, expiresAt);
+        } catch (DataAccessException ex) {
+            throw bookingWriteError(ex);
+        }
+    }
+
+    void lockEmployee(long employeeId) {
         // Serialise reservations for the same employee, even across distinct time slots.
         Boolean active = jdbc.query(
             "SELECT active FROM employees WHERE id = ? FOR UPDATE",
             rs -> rs.next() ? rs.getBoolean("active") : null,
-            request.employeeId()
+            employeeId
         );
         if (active == null || !active) {
             throw new BookingException(HttpStatus.NOT_FOUND, "Djelatnik nije dostupan");
         }
+    }
 
-        int duration = requireDuration(request.employeeId(), request.serviceId());
-        Instant start = request.startsAt().toInstant();
+    Instant validateSlot(long employeeId, long serviceId, Instant start, Long excludedId) {
+        int duration = requireDuration(employeeId, serviceId);
         Instant end = start.plus(duration, ChronoUnit.MINUTES);
         if (!start.isAfter(clock.instant())) {
             throw new BookingException(HttpStatus.BAD_REQUEST, "Termin mora biti u budućnosti");
@@ -152,7 +181,7 @@ public class BookingService {
         if (!localStart.toLocalDate().equals(localEnd.toLocalDate())) {
             throw new BookingException(HttpStatus.BAD_REQUEST, "Termin mora završiti isti dan");
         }
-        Hours hours = workingHours(request.employeeId(), localStart.toLocalDate());
+        Hours hours = workingHours(employeeId, localStart.toLocalDate());
         if (hours == null || localStart.toLocalTime().isBefore(hours.start()) ||
                 localEnd.toLocalTime().isAfter(hours.end()) ||
                 localStart.toLocalTime().getSecond() != 0 ||
@@ -165,7 +194,7 @@ public class BookingService {
         Integer absences = jdbc.queryForObject(
             "SELECT COUNT(*) FROM employee_absences " +
             "WHERE employee_id = ? AND starts_at < ? AND ends_at > ?",
-            Integer.class, request.employeeId(), Timestamp.from(end), Timestamp.from(start)
+            Integer.class, employeeId, Timestamp.from(end), Timestamp.from(start)
         );
         if (absences != null && absences > 0) {
             throw new BookingException(HttpStatus.CONFLICT, "Djelatnik je odsutan u odabranom terminu");
@@ -173,41 +202,25 @@ public class BookingService {
 
         Integer overlapping = jdbc.queryForObject(
             "SELECT COUNT(*) FROM appointments WHERE employee_id = ? " +
-            "AND status IN ('PENDING','CONFIRMED') AND starts_at < ? AND ends_at > ?",
-            Integer.class, request.employeeId(), Timestamp.from(end), Timestamp.from(start)
+            "AND status IN ('PENDING','CONFIRMED') AND starts_at < ? AND ends_at > ? AND id IS DISTINCT FROM ?",
+            Integer.class, employeeId, Timestamp.from(end), Timestamp.from(start), excludedId
         );
         if (overlapping != null && overlapping > 0) {
             throw new BookingException(HttpStatus.CONFLICT, "Odabrani termin je zauzet");
         }
 
-        try {
-            Long id = jdbc.queryForObject(
-                "INSERT INTO appointments (employee_id, service_id, customer_name, customer_email, " +
-                "customer_phone, starts_at, ends_at, status) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, 'CONFIRMED') RETURNING id",
-                Long.class, request.employeeId(), request.serviceId(), request.customerName().trim(),
-                request.customerEmail().trim(), request.customerPhone(),
-                Timestamp.from(start), Timestamp.from(end)
-            );
-            return new BookingResponse(id, request.employeeId(), request.serviceId(),
-                                       start, end, "CONFIRMED");
-        } catch (DataAccessException ex) {
-            if (isOverlapConstraint(ex)) {
-                throw new BookingException(HttpStatus.CONFLICT, "Odabrani termin je zauzet");
-            }
-            throw ex;
-        }
+        return end;
     }
 
-    private boolean isOverlapConstraint(Throwable ex) {
+    RuntimeException bookingWriteError(DataAccessException ex) {
         Throwable cause = ex;
         while (cause != null) {
             if (cause instanceof java.sql.SQLException sql && "23P01".equals(sql.getSQLState())) {
-                return true;
+                return new BookingException(HttpStatus.CONFLICT, "Odabrani termin je zauzet");
             }
             cause = cause.getCause();
         }
-        return false;
+        return ex;
     }
 
     private int requireDuration(long employeeId, long serviceId) {

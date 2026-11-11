@@ -1,4 +1,4 @@
-# REST API – ugovor za React i backend (studeni 2026.)
+# REST API – ugovor za React i backend
 
 API base URL: `http://localhost:8080`. Vremenska zona salona: `Europe/Zagreb`.
 
@@ -109,13 +109,52 @@ s konfiguriranim intervalom slotova (zadano svakih 15 minuta od otvaranja).
 - 404: nepostojeća usluga, djelatnik ili zapis
 - 409: zauzet termin ili druga poslovna kolizija
 
-## Planirano / nije implementirano
+## Samostalno upravljanje rezervacijom
 
-- `GET /api/bookings/me` i samostalno otkazivanje rezervacije (potrebno definirati povezivanje rezervacije s korisnikom ili sigurni token)
-- Stranični prikaz administrativnih rezervacija (trenutačno limit 100)
-- REST API za CMS: vijesti, kategorije, nacrti i pretraživanje (Tomislav)
-- Sinkronizacija s Google Calendar API-jem (Tomislav)
-- Pregled i validacija već pripremljenih dokumenata: `docs/openapi.yaml`, `docs/schemas/booking-request.schema.json` i `docs/ER_DIAGRAM.md`
-- Produkcijska prijava, rate limiting, e-mail potvrda i obrada osobnih podataka
+`POST /api/bookings` pri uspjehu uz postojeća polja vraća `manageToken` i
+`manageTokenExpiresAt`. Token je nasumična vrijednost od 256 bita. Baza
+pohranjuje njegov SHA-256 sažetak, a odgovor s tokenom se ne predmemorira.
+Poveznica je valjana najviše sedam dana od rezerviranja i najkasnije do početka
+prvotnog termina. Pomak termina na raniji datum ili sat može dodatno skratiti
+istek. Rezervacije nastale prije migracije V4 nemaju poveznicu.
+
+| Metoda | Ruta | JSON tijelo | Rezultat |
+| --- | --- | --- | --- |
+| POST | `/api/bookings/manage` | `{token}` | Rezervacija bez osobnih podataka klijenta |
+| POST | `/api/bookings/manage/availability` | `{token, date}` | Termini za istu uslugu i frizera uz izuzeće trenutne rezervacije |
+| POST | `/api/bookings/manage/reschedule` | `{token, startsAt}` | Ažurirani termin uz istu provjeru rasporeda kao pri novoj rezervaciji |
+| POST | `/api/bookings/manage/cancel` | `{token}` | 204 i poveznica odmah prestaje vrijediti |
+
+Klijent šalje token u JSON tijelu. React ga preuzima iz fragmenta poveznice
+i briše iz adresne trake. Pogrešan format daje 400, nepoznat token daje 404,
+istekao token ili neaktivna rezervacija daju 410, a konflikt termina daje 409.
+Promjena termina ne produljuje valjanost poveznice. Nema slanja poveznice e-mailom.
+
+## Novosti i CMS
+
+Javne rute su `GET /api/news`, `GET /api/news/{id}` i `GET /api/news/categories`.
+Vraćaju samo objavljene vijesti i kategorije s javnim vijestima. Popis ima
+`{items, hasMore}` i prihvaća `q`, `categoryId` i `page` (od 0, najviše 20
+zapisa po stranici). Pretražuje naslov, sažetak i tekst.
+
+CMS rute zahtijevaju HTTP Basic s ulogom `EDITOR` ili `ADMIN`.
+
+| Metoda | Ruta | Djelovanje |
+| --- | --- | --- |
+| GET, POST | `/api/cms/categories` | Popis ili nova kategorija s `{name}` |
+| PUT, DELETE | `/api/cms/categories/{id}` | Preimenovanje ili brisanje nekorištene kategorije |
+| GET, POST | `/api/cms/articles` | Popis sa spomenutim parametrima i opcionalnim `published=true/false`, ili unos nacrta |
+| GET, PUT, DELETE | `/api/cms/articles/{id}` | Čitanje, uređivanje ili brisanje vijesti |
+| PUT | `/api/cms/articles/{id}/publication` | `{published: true}` objavljuje, `{published: false}` vraća u nacrt |
+
+Za unos i izmjene vijesti koriste se `categoryId`, `title`, `summary` i `body`.
+Tekst se prikazuje kao običan tekst. Kreiranje vraća 201 s `{id}`, promjena
+i brisanje vraćaju 204. Brisanje korištene kategorije daje 409.
+
+## Google Calendar
+
+`GET /api/admin/calendar/status` vraća `{enabled, pending, retrying}`
+administratoru. `retrying` je podskup zapisa `pending`. Za uključivanje
+sinkronizacije vidi [Google OAuth upute](GOOGLE_CALENDAR.md).
 
 **Napomena za frontend:** lista slobodnih termina može zastarjeti. Nakon HTTP 409 ponovno učitati `/api/availability`.

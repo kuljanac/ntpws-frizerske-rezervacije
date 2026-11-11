@@ -55,7 +55,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of("http://localhost:5173"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;
@@ -73,6 +73,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/services", "/api/employees", "/api/availability").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/bookings").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/bookings/manage", "/api/bookings/manage/availability",
+                    "/api/bookings/manage/reschedule", "/api/bookings/manage/cancel").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/news", "/api/news/*").permitAll()
+                .requestMatchers("/api/cms/**").hasAnyRole("ADMIN", "EDITOR")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/auth/**").authenticated()
                 .anyRequest().denyAll())

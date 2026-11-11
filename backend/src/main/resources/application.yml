@@ -11,3 +11,9 @@ server:
 salon:
   time-zone: Europe/Zagreb
   slot-interval-minutes: 15
+  google-calendar:
+    enabled: ${GOOGLE_CALENDAR_ENABLED:false}
+    calendar-id: ${GOOGLE_CALENDAR_ID:}
+    client-id: ${GOOGLE_CALENDAR_CLIENT_ID:}
+    client-secret: ${GOOGLE_CALENDAR_CLIENT_SECRET:}
+    refresh-token: ${GOOGLE_CALENDAR_REFRESH_TOKEN:}
