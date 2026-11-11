@@ -178,4 +178,76 @@ class BookingIntegrationTest {
         String role = jdbc.queryForObject("SELECT role FROM app_users WHERE email = ?", String.class, email);
         assertEquals("CUSTOMER", role);
     }
+    @Test
+    void absenceBlocksAvailabilityAndBookingUntilRemoved() throws Exception {
+        String admin = "absence-admin-" + System.nanoTime() + "@example.com";
+        String password = "test-admin-password-12345";
+        jdbc.update("INSERT INTO app_users (email, password_hash, role) VALUES (?, ?, 'ADMIN')",
+                    admin, passwordEncoder.encode(password));
+        var zone = ZoneId.of("Europe/Zagreb");
+        LocalDate day = LocalDate.now(zone).plusDays(9);
+        var start = day.atTime(10, 0).atZone(zone).toOffsetDateTime();
+        var end = day.atTime(11, 0).atZone(zone).toOffsetDateTime();
+        String absenceJson = """
+            {"employeeId":%d,"startsAt":"%s","endsAt":"%s","reason":"Godišnji odmor"}
+            """.formatted(employeeId, start, end);
+        mvc.perform(post("/api/admin/absences")
+              .with(httpBasic(admin, password))
+              .contentType(MediaType.APPLICATION_JSON).content(absenceJson))
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.id").isNumber());
+
+        assertFalse(bookingService.availableSlots(employeeId, serviceId, day).stream()
+            .anyMatch(slot -> slot.startsAt().toInstant().equals(start.toInstant())));
+        String bookingJson = """
+            {"employeeId":%d,"serviceId":%d,"customerName":"Ana Test",
+             "customerEmail":"ana@example.com","startsAt":"%s"}
+            """.formatted(employeeId, serviceId, start);
+        mvc.perform(post("/api/bookings")
+              .contentType(MediaType.APPLICATION_JSON).content(bookingJson))
+           .andExpect(status().isConflict());
+
+        Long id = jdbc.queryForObject(
+            "SELECT id FROM employee_absences WHERE employee_id = ? ORDER BY id DESC LIMIT 1",
+            Long.class, employeeId);
+        mvc.perform(get("/api/admin/absences").with(httpBasic(admin, password))
+              .param("employeeId", employeeId.toString()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+              .delete("/api/admin/absences/" + id).with(httpBasic(admin, password)))
+           .andExpect(status().isOk());
+        mvc.perform(post("/api/bookings")
+              .contentType(MediaType.APPLICATION_JSON).content(bookingJson))
+           .andExpect(status().isCreated());
+    }
+
+    @Test
+    void absenceCreationRejectsExistingReservationsAndUnauthenticatedAdminReads() throws Exception {
+        String admin = "absence-manager-" + System.nanoTime() + "@example.com";
+        String password = "test-admin-password-12345";
+        jdbc.update("INSERT INTO app_users (email, password_hash, role) VALUES (?, ?, 'ADMIN')",
+                    admin, passwordEncoder.encode(password));
+        var zone = ZoneId.of("Europe/Zagreb");
+        LocalDate day = LocalDate.now(zone).plusDays(10);
+        var start = day.atTime(10, 0).atZone(zone).toOffsetDateTime();
+        var end = day.atTime(11, 0).atZone(zone).toOffsetDateTime();
+        bookingService.book(new BookingRequest(employeeId, serviceId,
+            "Existing booking", "existing@example.com", null, start));
+        String absenceJson = """
+            {"employeeId":%d,"startsAt":"%s","endsAt":"%s"}
+            """.formatted(employeeId, start, end);
+
+        mvc.perform(get("/api/admin/services")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/employee-services")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/working-hours").with(httpBasic(admin, password)))
+           .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/employees").with(httpBasic(admin, password)))
+           .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/absences")
+              .with(httpBasic(admin, password))
+              .contentType(MediaType.APPLICATION_JSON).content(absenceJson))
+           .andExpect(status().isConflict());
+    }
+
 }

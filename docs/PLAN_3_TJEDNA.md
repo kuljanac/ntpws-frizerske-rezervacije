@@ -22,7 +22,7 @@ Tema: Unos rezervacija za frizerske usluge kroz javnu stranicu
 - [x] Spring Security, BCrypt i autorizacija administracije
 - [x] Admin API za usluge, djelatnike, radno vrijeme i dodjele usluga
 - [x] Admin pregled te otkazivanje aktivnih rezervacija
-- [ ] Pregledati i spojiti PR #2 nakon zelenog CI-ja i ručnog pregleda
+- [x] PR #2 spojen u main 4. 11. 2026., CI uspješan
 
 **Tomislav (odvojena odgovornost)**
 - [ ] React javno sučelje za termin i prijavu
@@ -46,7 +46,7 @@ Tema: Unos rezervacija za frizerske usluge kroz javnu stranicu
 - [x] Nacrti OpenAPI specifikacije, JSON Schema i ER dijagrama
 - [ ] Pregled specifikacije, dodatni testni scenariji i demonstracija
 - [ ] Po potrebi pregled prava CUSTOMER/EMPLOYEE/EDITOR – roles postoje, ali funkcionalnosti još nisu implementirane za sve
-- [ ] Pravila odsutnosti/godišnjih odmora i eventualne promjene termina
+- [x] Backend odsutnosti/godišnjih odmora (PR #3)\n- [ ] Samostalna promjena termina (Tomislav)
 - [ ] Provjeriti da su svi profesorovi obavezni elementi projekta demonstrabilni
 
 **Napomena:** Checkliste označavaju implementaciju na radnoj grani, a ne nužno završeno spajanje u main.
