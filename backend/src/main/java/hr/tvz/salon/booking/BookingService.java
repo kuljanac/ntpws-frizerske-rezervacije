@@ -90,6 +90,16 @@ public class BookingService {
             employeeId, Timestamp.from(dayEnd), Timestamp.from(dayStart)
         );
 
+        // Absences block slots even when no appointment has been entered.
+        occupied.addAll(jdbc.query(
+            "SELECT starts_at, ends_at FROM employee_absences " +
+            "WHERE employee_id = ? AND starts_at < ? AND ends_at > ?",
+            (rs, i) -> new Interval(
+                rs.getTimestamp("starts_at").toInstant(),
+                rs.getTimestamp("ends_at").toInstant()),
+            employeeId, Timestamp.from(dayEnd), Timestamp.from(dayStart)
+        ));
+
         List<SlotResponse> slots = new ArrayList<>();
         for (int minute = hours.start().toSecondOfDay() / 60;
              minute + duration <= hours.end().toSecondOfDay() / 60;
@@ -146,8 +156,19 @@ public class BookingService {
         if (hours == null || localStart.toLocalTime().isBefore(hours.start()) ||
                 localEnd.toLocalTime().isAfter(hours.end()) ||
                 localStart.toLocalTime().getSecond() != 0 ||
-                localStart.toLocalTime().getNano() != 0) {
+                localStart.toLocalTime().getNano() != 0 ||
+                (localStart.toLocalTime().toSecondOfDay() / 60 -
+                 hours.start().toSecondOfDay() / 60) % slotInterval != 0) {
             throw new BookingException(HttpStatus.BAD_REQUEST, "Termin je izvan radnog vremena");
+        }
+
+        Integer absences = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM employee_absences " +
+            "WHERE employee_id = ? AND starts_at < ? AND ends_at > ?",
+            Integer.class, request.employeeId(), Timestamp.from(end), Timestamp.from(start)
+        );
+        if (absences != null && absences > 0) {
+            throw new BookingException(HttpStatus.CONFLICT, "Djelatnik je odsutan u odabranom terminu");
         }
 
         Integer overlapping = jdbc.queryForObject(

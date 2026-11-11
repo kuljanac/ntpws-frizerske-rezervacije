@@ -36,9 +36,10 @@ Backend: `http://localhost:8080` — Frontend: `http://localhost:5173`.
 
 ## Status
 
-Javni API za usluge, djelatnike, slobodne termine i rezervacije dostupan je u `main`.
-Sljedeći paket (Spring Security, registracija, admin API i integracijski testovi)
-pripremljen je na zasebnoj radnoj grani. CMS, Google Calendar, završni frontend
-i dio projektnih zahtjeva još nisu implementirani.
+Javni API, registracija, Spring Security, administracija usluga i rasporeda,
+PostgreSQL testovi te zabrana dvostrukih rezervacija spojeni su u `main`
+(PR #1 i #2). Dodatna backend nadogradnja dodaje odsutnosti djelatnika,
+administratorske GET prikaze i testove. Frontend, CMS, Google Calendar API,
+samostalne promjene termina i dio zahtjeva iz smjernica još nisu završeni.
 
 Ne dodavati `.env`, stvarne lozinke, tokene ili osobne podatke u Git.

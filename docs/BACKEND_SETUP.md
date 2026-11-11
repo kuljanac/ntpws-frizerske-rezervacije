@@ -78,6 +78,9 @@ Ostali pozivi opisani su u `docs/API.md`.
 - Termini se normaliziraju na `Europe/Zagreb` i pohranjuju u PostgreSQL TIMESTAMPTZ.
 - Server računa završetak rezervacije iz trajanja usluge.
 - Baza sprječava dvostruke aktivne rezervacije istog djelatnika.
+- Admin može uređivati odsutnosti kroz `/api/admin/absences`; one blokiraju slobodne termine i rezervacije.
+- Admin React sučelje može učitati puni katalog, dodjele usluga i tjedni raspored kroz `/api/admin/*` GET rute.
+- Vrijeme rezervacije mora biti poravnato s intervalom prikaza (zadano 15 minuta).
 - Termin iz `/api/availability` može postati zauzet; backend vraća 409.
 - Admin može deaktivirati frizera/uslugu bez brisanja povijesti rezervacija.
 - Ne unositi osobne podatke stvarnih klijenata u demo.
@@ -85,6 +88,6 @@ Ostali pozivi opisani su u `docs/API.md`.
 ## Sljedeće prije produkcije i završne predaje
 
 OAuth/session/JWT ili dogovorena React prijava, e-mail potvrde,
-anti-spam/rate limiting, odsutnosti/godišnji odmori,
+anti-spam/rate limiting,
 stvarna GDPR pravila i zadržavanje osobnih podataka,
 te CMS i Google Calendar integracija (Tomislav).

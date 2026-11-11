@@ -28,7 +28,7 @@ Primjer rezervacije:
 
 `startsAt` je ISO-8601 datum/vrijeme s offsetom. Backend računa završetak prema trajanju usluge i provjerava stvarno radno vrijeme.
 
-## Autentifikacija (u PR #2)
+## Autentifikacija (implementirano)
 
 `POST /api/auth/register`:
 
@@ -43,7 +43,7 @@ Primjer za lokalno testiranje: `curl -u 'ana@example.com:najmanje12znakova' http
 Lozinke se u bazi čuvaju kao BCrypt hash, a korisnik se registracijom ne može promovirati u ulogu ADMIN.
 HTTP Basic namijenjen je demonstraciji i smije se koristiti preko interneta samo uz HTTPS.
 
-## Administratorski endpointi (u PR #2; zahtijevaju ulogu ADMIN)
+## Administratorski endpointi (implementirani; zahtijevaju ulogu ADMIN)
 
 | Metoda | Ruta | Tijelo / djelovanje |
 | --- | --- | --- |
@@ -61,6 +61,43 @@ HTTP Basic namijenjen je demonstraciji i smije se koristiti preko interneta samo
 | PUT | `/api/admin/bookings/{id}/cancel` | Otkazuje PENDING ili CONFIRMED |
 
 `day`: ISO 1=ponedjeljak ... 7=nedjelja.
+
+## Administratorski prikazi za React (implementirano)
+
+GET rute zahtijevaju HTTP Basic prijavu s ulogom ADMIN i prikazuju i deaktivirane zapise:
+
+| Ruta | Polja |
+| --- | --- |
+| `GET /api/admin/services` | `id, name, description, durationMinutes, priceEur, active` |
+| `GET /api/admin/employees` | `id, displayName, active` |
+| `GET /api/admin/employee-services` | `employeeId, serviceId` |
+| `GET /api/admin/working-hours` | `employeeId, isoDay, startTime, endTime` |
+
+## Odsutnosti frizera / godišnji odmori (implementirano)
+
+- `GET /api/admin/absences` – do 1000 zapisa, opcionalno `?employeeId=1`.
+- `POST /api/admin/absences` – dodaje blokirani interval, status 201.
+- `DELETE /api/admin/absences/{id}` – briše blokadu.
+
+Primjer:
+
+```json
+{
+  "employeeId": 1,
+  "startsAt": "2026-12-01T09:00:00+01:00",
+  "endsAt": "2026-12-03T17:00:00+01:00",
+  "reason": "Godišnji odmor"
+}
+```
+
+Datumi su ISO-8601 s offsetom; interval je poluotvoren. Odsutnost može trajati
+najviše 366 dana. Ako u razdoblju već postoje aktivne rezervacije, administrator
+prvo mora otkazati te rezervacije (409). Izostanak uklanja pripadajuće slotove
+iz javne dostupnosti i onemogućuje novi booking (409). Promjene odsutnosti
+i kreiranje rezervacije serijalizirani su zaključavanjem retka djelatnika.
+
+Kreiranje rezervacije sada zahtijeva i poravnanje početka termina
+s konfiguriranim intervalom slotova (zadano svakih 15 minuta od otvaranja).
 
 ## Statusni kodovi
 

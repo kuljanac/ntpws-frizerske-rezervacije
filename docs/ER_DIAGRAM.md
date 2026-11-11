@@ -5,6 +5,7 @@ erDiagram
     EMPLOYEES ||--o{ EMPLOYEE_SERVICES : performs
     SERVICES ||--o{ EMPLOYEE_SERVICES : assigned
     EMPLOYEES ||--o{ WORKING_HOURS : has
+    EMPLOYEES ||--o{ EMPLOYEE_ABSENCES : blocked_by
     EMPLOYEE_SERVICES ||--o{ APPOINTMENTS : booked
     APP_USERS {
       bigint id PK
@@ -37,6 +38,13 @@ erDiagram
       smallint iso_day PK
       time start_time
       time end_time
+    }
+    EMPLOYEE_ABSENCES {
+      bigint id PK
+      bigint employee_id FK
+      timestamptz starts_at
+      timestamptz ends_at
+      varchar reason
     }
     APPOINTMENTS {
       bigint id PK
