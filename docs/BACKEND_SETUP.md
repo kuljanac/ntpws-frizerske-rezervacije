@@ -15,7 +15,7 @@ CREATE USER salon WITH PASSWORD 'LOKALNA_LOZINKA';
 CREATE DATABASE salon OWNER salon;
 ```
 
-Flyway prilikom pokretanja primjenjuje `V1__init.sql` i `V2__users.sql`.
+Flyway prilikom pokretanja primjenjuje migracije V1–V6.
 Za migraciju `btree_gist` korisnik mora imati odgovarajuća prava.
 
 Postavi varijable okoline prije pokretanja:
@@ -28,9 +28,19 @@ Postavi varijable okoline prije pokretanja:
 | `SALON_ADMIN_EMAIL` | Admin e-mail za inicijalizaciju, opcionalno |
 | `SALON_ADMIN_PASSWORD` | Admin lozinka, minimalno 12 znakova, opcionalno |
 
+Postavi ih u okruženju procesa prije pokretanja. Na PowerShellu to su `$env:DB_URL`, `$env:DB_USERNAME`, `$env:DB_PASSWORD` i `$env:SALON_ADMIN_*`. `.env.example` prikazuje imena varijabli, a Spring Boot ih čita iz okruženja.
+
 Admin račun se dodaje samo ako su obje `SALON_ADMIN_*` varijable postavljene;
 postojeći račun se ne pregazi. Bez ovih varijabli aplikacija radi, ali nema
 administratora za pozivanje `/api/admin/**`. Nemoj stavljati stvarne lozinke u Git.
+
+Za demo urednika registriraj zaseban račun u Reactu i na lokalnoj demo bazi promijeni njegovu ulogu:
+
+```sql
+UPDATE app_users SET role = 'EDITOR' WHERE email = 'urednik@example.test';
+```
+
+Prijavi se ponovno da React prikaže CMS. `EDITOR` može raditi s vijestima i kategorijama, a administracija salona ostaje dostupna ulozi `ADMIN`. Registracija dodjeljuje samo `CUSTOMER`.
 
 ```bash
 cd backend
@@ -84,10 +94,9 @@ Ostali pozivi opisani su u `docs/API.md`.
 - Termin iz `/api/availability` može postati zauzet; backend vraća 409.
 - Admin može deaktivirati frizera/uslugu bez brisanja povijesti rezervacija.
 - Ne unositi osobne podatke stvarnih klijenata u demo.
+- Token za promjenu ili otkazivanje vraća se pri kreiranju rezervacije. U bazi se sprema SHA-256 sažetak i istek. Detalji su u [API ugovoru](API.md).
+- Google Calendar je opcionalno uključen preko [varijabli i OAuth postavki](GOOGLE_CALENDAR.md).
 
-## Sljedeće prije produkcije i završne predaje
+## Prije javne objave
 
-OAuth/session/JWT ili dogovorena React prijava, e-mail potvrde,
-anti-spam/rate limiting,
-stvarna GDPR pravila i zadržavanje osobnih podataka,
-te CMS i Google Calendar integracija (Tomislav).
+Dogovoriti produkcijsku autentifikaciju, e-mail potvrde, rate limiting i obradu osobnih podataka. Lokalni Vite proxy prosljeđuje API pozive. Za objavu gotovog React builda poslužitelj treba koristiti HTTPS, usmjeriti `/api/**` na backend i vratiti `index.html` za klijentske React rute.

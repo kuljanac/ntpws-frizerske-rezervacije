@@ -1,7 +1,9 @@
-# Model podataka (nacrt)
+# Model podataka
 
-Predloženi entiteti: `app_user`, `user_role`, `employee`, `service`, `employee_service`, `working_hours`, `absence`, `booking`, `news`, `news_category`, `news_category_assignment`.
+Migracije V1–V3 definiraju tablice `app_users`, `employees`, `services`, `employee_services`, `working_hours`, `employee_absences` i `appointments`. Korisnička uloga je polje tablice `app_users`.
 
-`booking`: identifikator, korisnik, djelatnik, usluga, početak, završetak, status, datum kreiranja. Potreban DB-level mehanizam protiv vremenskog preklapanja aktivnih rezervacija za istog djelatnika (npr. PostgreSQL exclusion constraint nad `tstzrange` i `employee_id`).
+`appointments` sprema podatke klijenta, djelatnika, uslugu, početak, završetak i status. PostgreSQL exclusion constraint zabranjuje preklapanje aktivnih termina istog djelatnika. V4 dodaje sažetak tokena i vrijeme isteka za samostalno upravljanje.
 
-Izraditi ER dijagram i migracije prije implementacije API-ja. Rezervacija se ne smije oslanjati samo na frontend provjeru slobodnog termina.
+V5 dodaje `news_categories` i `news_articles`. Datum objave razlikuje nacrt od javne vijesti. V6 dodaje stabilni ključ kalendarskog događaja i `google_calendar_queue`. Okidač baze stavlja promjene rezervacija u red unutar iste transakcije.
+
+Odnosi su prikazani u [ER dijagramu](ER_DIAGRAM.md).
