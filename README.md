@@ -17,6 +17,16 @@ Web aplikacija koja omogućuje pregled frizerskih usluga i dostupnih termina te 
 
 ## Lokalni razvoj
 
+Na pripremljenom Windows računalu iz korijena projekta pokreni:
+
+```powershell
+.\salon.cmd pokreni
+```
+
+Stranica je na `http://localhost:5173`. `.\salon.cmd prijava` kopira administratorsku lozinku, `.\salon.cmd provjeri` testira rezervacije na stvarnoj bazi, a `.\salon.cmd zaustavi` zaustavlja lokalne poslužitelje. [Postavljanje baze i sve naredbe](docs/DATABASE.md)
+
+Za zasebno ručno postavljanje razvojnog okruženja:
+
 1. Pokreni PostgreSQL 15+ lokalno. Kreiraj bazu `salon` i korisnika prema [uputama](docs/BACKEND_SETUP.md). Docker nije potreban.
 2. Postavi `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` i po želji `SALON_ADMIN_EMAIL` i `SALON_ADMIN_PASSWORD` kao varijable procesa. Uz Java 17 i Maven 3.9+ pokreni `mvn spring-boot:run` iz mape `backend`.
 3. Na praznoj razvojnoj bazi nakon migracija pokreni [demo seed](docs/demo_seed.sql) kroz pgAdmin ili `psql`.
@@ -33,6 +43,7 @@ Za provjeru pokreni `mvn test` s lokalnom testnom bazom. Iz mape `frontend` pokr
 - [Projektni plan i podjela zadataka](docs/PLAN.md)
 - [Pregled API-ja](docs/API.md)
 - [Upute za backend](docs/BACKEND_SETUP.md)
+- [Lokalna PostgreSQL baza i pokretanje na Windowsu](docs/DATABASE.md)
 - [Plan za sljedeća tri tjedna](docs/PLAN_3_TJEDNA.md)
 - [OpenAPI specifikacija](docs/openapi.yaml)
 - [ER dijagram](docs/ER_DIAGRAM.md)

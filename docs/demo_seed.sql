@@ -1,4 +1,5 @@
 -- Primjer isključivo za praznu razvojnu bazu. Pokrenuti ručno nakon Flyway V6.
+BEGIN;
 INSERT INTO employees (id, display_name, active)
 VALUES (1001, 'Ana Frizer', TRUE), (1002, 'Marko Barber', TRUE)
 ON CONFLICT (id) DO NOTHING;
@@ -28,3 +29,9 @@ FROM news_categories
 WHERE name = 'Iz salona' AND NOT EXISTS (
     SELECT 1 FROM news_articles WHERE title = 'Online rezervacije su otvorene'
 );
+
+SELECT setval(pg_get_serial_sequence('employees', 'id'),
+              GREATEST((SELECT max(id) FROM employees), (SELECT last_value FROM employees_id_seq)), true);
+SELECT setval(pg_get_serial_sequence('services', 'id'),
+              GREATEST((SELECT max(id) FROM services), (SELECT last_value FROM services_id_seq)), true);
+COMMIT;

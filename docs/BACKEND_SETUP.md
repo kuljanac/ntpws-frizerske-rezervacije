@@ -3,6 +3,11 @@
 Tehnologija: Java 17, Spring Boot, Spring JDBC, PostgreSQL, Flyway, Spring Security.
 Ne treba Docker.
 
+Za pripremljeno Windows okruženje možeš koristiti `salon.cmd pokreni`,
+`salon.cmd baza` i `salon.cmd testovi`. Ono koristi lokalni PostgreSQL na portu
+55433, bazu `salon` za aplikaciju i `salon_test` za testove. Lozinke i podaci
+čuvaju se u mapi lokalnog Windows korisnika. [Detaljne upute](DATABASE.md)
+
 ## Preduvjeti
 - Java 17+
 - Maven 3.9+

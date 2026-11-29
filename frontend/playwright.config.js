@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-const baseURL = 'http://localhost:5173'
+const port = Number(process.env.SALON_FRONTEND_PORT || 5173)
+const baseURL = 'http://localhost:' + port
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +13,7 @@ export default defineConfig({
     actionTimeout: 10_000,
   },
   webServer: {
-    command: 'node node_modules/vite/bin/vite.js --host localhost',
+    command: 'node node_modules/vite/bin/vite.js --host localhost --port ' + port,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
   },

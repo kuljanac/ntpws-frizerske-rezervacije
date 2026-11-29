@@ -1,0 +1,12 @@
+. (Join-Path $PSScriptRoot 'Local-Environment.ps1')
+Initialize-LocalTools
+Start-LocalPostgres
+Set-BackendEnvironment -Database salon_test
+$env:SALON_ADMIN_EMAIL = ''
+$env:SALON_ADMIN_PASSWORD = ''
+try {
+    & $script:Maven -B -ntp -f (Join-Path $script:ProjectRoot 'backend/pom.xml') test
+    if ($LASTEXITCODE -ne 0) { throw 'Backend testovi nisu prosli.' }
+} finally {
+    $env:DB_PASSWORD = $null
+}

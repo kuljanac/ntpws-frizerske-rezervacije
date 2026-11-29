@@ -9,6 +9,7 @@ server:
   error:
     include-message: never
 salon:
+  frontend-origin: ${SALON_FRONTEND_ORIGIN:http://localhost:5173}
   time-zone: Europe/Zagreb
   slot-interval-minutes: 15
   google-calendar:
