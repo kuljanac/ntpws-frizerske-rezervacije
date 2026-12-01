@@ -9,9 +9,12 @@ erDiagram
     EMPLOYEE_SERVICES ||--o{ APPOINTMENTS : booked
     APPOINTMENTS ||--o| GOOGLE_CALENDAR_QUEUE : queued
     NEWS_CATEGORIES ||--o{ NEWS_ARTICLES : groups
+    APP_USERS |o--o{ NEWS_ARTICLES : authors
+    NEWS_ARTICLES ||--o| NEWS_IMAGES : illustrates
     APP_USERS {
       bigint id PK
       varchar email UK
+      varchar display_name
       varchar password_hash
       varchar role
       boolean active
@@ -60,11 +63,20 @@ erDiagram
     NEWS_ARTICLES {
       bigint id PK
       bigint category_id FK
+      bigint author_id FK
       varchar title
       varchar summary
       text body
+      text body_html
+      timestamptz created_at
       timestamptz updated_at
       timestamptz published_at
+    }
+    NEWS_IMAGES {
+      bigint article_id PK,FK
+      text media_type
+      bytea image_data
+      varchar alt_text
     }
     APPOINTMENTS {
       bigint id PK

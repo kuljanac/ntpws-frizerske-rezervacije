@@ -7,3 +7,8 @@ Migracije V1–V3 definiraju tablice `app_users`, `employees`, `services`, `empl
 V5 dodaje `news_categories` i `news_articles`. Datum objave razlikuje nacrt od javne vijesti. V6 dodaje stabilni ključ kalendarskog događaja i `google_calendar_queue`. Okidač baze stavlja promjene rezervacija u red unutar iste transakcije.
 
 Odnosi su prikazani u [ER dijagramu](ER_DIAGRAM.md).
+
+V7 dodaje prikazno ime profila, autora vijesti, vrijeme izrade, sanitizirani
+HTML i tablicu `news_images`. Starije vijesti zadržavaju običan tekst i
+ostaju u nadležnosti administratora. Brisanje računa odvaja autorstvo od
+vijesti, a brisanje vijesti uklanja pripadajuću sliku.

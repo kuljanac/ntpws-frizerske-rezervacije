@@ -11,6 +11,7 @@ Web aplikacija koja omogućuje pregled frizerskih usluga i dostupnih termina te 
 ## Tehnologije
 
 - Backend: Java 17, Spring Boot, Spring JDBC, Spring Security, Bean Validation
+- Obrada sadržaja: jsoup za sanitizaciju obogaćenog teksta, Java ImageIO za ponovno kodiranje slika
 - Baza podataka: PostgreSQL, Flyway
 - Frontend: React + Vite
 - Vanjska integracija: Google Calendar API uz OAuth 2.0
@@ -37,6 +38,8 @@ Backend: `http://localhost:8080` — Frontend: `http://localhost:5173`.
 Prijava vrijedi do odjave ili ponovnog učitavanja stranice. Admin i urednik koriste isti obrazac za prijavu. Za demo urednički račun slijedi [upute za backend](docs/BACKEND_SETUP.md).
 
 Za provjeru pokreni `mvn test` s lokalnom testnom bazom. Iz mape `frontend` pokreni `npm test`, `npm run check:api` i `npm run build`. Za Playwright pokreni `npx playwright install chromium`, pokreni backend na zasebnoj E2E bazi s testnim admin računom i pozovi `npm run test:e2e` s istim `SALON_ADMIN_*` varijablama. E2E testovi kreiraju vlastite zapise.
+
+`npm run check:api` provjerava OpenAPI i demonstrira JSON Schemu rezervacije na valjanom i nevaljanom zahtjevu.
 
 ## Dokumentacija
 

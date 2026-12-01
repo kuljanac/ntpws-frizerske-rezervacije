@@ -5,6 +5,7 @@ import { HomePage, ManageBooking } from './booking.jsx'
 import { AuthPage } from './auth.jsx'
 import { AdminPage } from './admin.jsx'
 import { CmsPage, NewsArticle, NewsPage } from './news.jsx'
+import { AboutPage, ProfilePage } from './project.jsx'
 import './styles.css'
 
 function App() {
@@ -30,6 +31,8 @@ function App() {
           <Link to="/#usluge">Usluge</Link>
           <NavLink to="/novosti">Novosti</NavLink>
           <NavLink to="/upravljanje">Moja rezervacija</NavLink>
+          <NavLink to="/o-projektu">O projektu</NavLink>
+          {session && <NavLink to="/profil">Moj profil</NavLink>}
           {isAdmin && <NavLink to="/admin">Administracija</NavLink>}
           {canEdit && <NavLink to="/cms">CMS</NavLink>}
         </nav>
@@ -44,10 +47,14 @@ function App() {
         <Route path="/upravljanje" element={<ManageBooking />} />
         <Route path="/novosti" element={<NewsPage />} />
         <Route path="/novosti/:id" element={<NewsArticle />} />
+        <Route path="/o-projektu" element={<AboutPage />} />
+        <Route path="/profil" element={session
+          ? <ProfilePage session={session} setSession={setSession} />
+          : <Restricted session={session} />} />
         <Route path="/prijava" element={<AuthPage key="login" session={session} setSession={setSession} />} />
         <Route path="/registracija" element={<AuthPage key="register" register session={session} setSession={setSession} />} />
         <Route path="/admin" element={isAdmin ? <AdminPage auth={session.auth} /> : <Restricted session={session} />} />
-        <Route path="/cms" element={canEdit ? <CmsPage auth={session.auth} /> : <Restricted session={session} />} />
+        <Route path="/cms" element={canEdit ? <CmsPage auth={session.auth} isAdmin={isAdmin} /> : <Restricted session={session} />} />
         <Route path="*" element={<div className="container page"><h1>Stranica nije pronađena</h1>
           <Link to="/">Povratak na početnu</Link></div>} />
       </Routes>

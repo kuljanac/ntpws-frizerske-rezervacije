@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 public class ApiErrorHandler {
@@ -25,10 +27,16 @@ public class ApiErrorHandler {
         HttpMessageNotReadableException.class,
         MethodArgumentTypeMismatchException.class,
         HandlerMethodValidationException.class,
-        ConstraintViolationException.class
+        ConstraintViolationException.class,
+        MissingServletRequestPartException.class
     })
     public ResponseEntity<Map<String, Object>> invalidRequest(Exception ex) {
         return error(HttpStatus.BAD_REQUEST, "Neispravan zahtjev");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> oversizedUpload() {
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Slika smije imati najviše 2 MB");
     }
 
     private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {

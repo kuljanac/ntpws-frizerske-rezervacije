@@ -77,7 +77,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/bookings").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/bookings/manage", "/api/bookings/manage/availability",
                     "/api/bookings/manage/reschedule", "/api/bookings/manage/cancel").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/news", "/api/news/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/news", "/api/news/*", "/api/news/*/image").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/cms/categories").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/cms/categories/*", "/api/cms/articles/*/publication").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/cms/categories/*", "/api/cms/articles/*").hasRole("ADMIN")
                 .requestMatchers("/api/cms/**").hasAnyRole("ADMIN", "EDITOR")
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/auth/**").authenticated()

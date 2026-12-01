@@ -1,14 +1,19 @@
 package hr.tvz.salon.cms;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -38,7 +43,7 @@ class NewsIntegrationTest {
 
     @Test
     void draftPublicationSearchAndCategoryLifecycle() throws Exception {
-        var editor = account("EDITOR");
+        var editor = account("ADMIN");
         String suffix = UUID.randomUUID().toString();
         long category = createCategory(editor, "Kategorija " + suffix);
         mvc.perform(post("/api/cms/categories").with(editor).contentType(MediaType.APPLICATION_JSON)
@@ -78,6 +83,102 @@ class NewsIntegrationTest {
             .andExpect(jsonPath("$.title").value("Promijenjen naslov"));
         mvc.perform(delete("/api/cms/articles/" + article).with(editor)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/cms/categories/" + category).with(editor)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void editorsCanChangeOnlyOwnedArticlesAndCannotManageCategoriesOrPublish() throws Exception {
+        var admin = account("ADMIN");
+        var owner = account("EDITOR");
+        var other = account("EDITOR");
+        long category = createCategory(admin, UUID.randomUUID().toString());
+        var input = json.writeValueAsString(Map.of("categoryId", category, "title", "Nacrt",
+            "summary", "Sažetak", "body", "Tekst"));
+        long id = createArticle(owner, input);
+        String path = "/api/cms/articles/" + id;
+        mvc.perform(get("/api/cms/categories").with(other)).andExpect(status().isOk());
+        mvc.perform(post("/api/cms/categories").with(owner).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"Nova\"}")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/cms/articles").with(other).param("categoryId", Long.toString(category)))
+            .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(path).with(other)).andExpect(status().isNotFound());
+        mvc.perform(put(path).with(other).contentType(MediaType.APPLICATION_JSON).content(input))
+            .andExpect(status().isNotFound());
+        mvc.perform(put(path).with(owner).contentType(MediaType.APPLICATION_JSON).content(input))
+            .andExpect(status().isNoContent());
+        mvc.perform(put(path + "/publication").with(owner).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"published\":true}")).andExpect(status().isForbidden());
+        mvc.perform(delete(path).with(owner)).andExpect(status().isForbidden());
+        mvc.perform(get(path).with(admin)).andExpect(status().isOk());
+        mvc.perform(put(path).with(admin).contentType(MediaType.APPLICATION_JSON).content(input))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void publicationExposesSanitizedTextAndOnlyPublishedImages() throws Exception {
+        var admin = account("ADMIN");
+        var owner = account("EDITOR");
+        var other = account("EDITOR");
+        mvc.perform(put("/api/auth/me").with(owner).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"displayName\":\"Ana Urednica\",\"role\":\"ADMIN\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("EDITOR"));
+        long category = createCategory(admin, UUID.randomUUID().toString());
+        long id = createArticle(owner, json.writeValueAsString(Map.of("categoryId", category, "title", "Oblikovanje",
+            "summary", "Sažetak", "body", "Tekst", "bodyHtml", "<p><strong class=\"ukras\">Podebljano</strong></p><iframe></iframe>")));
+        String path = "/api/cms/articles/" + id + "/image";
+        String publicPath = "/api/news/" + id;
+
+        mvc.perform(multipart(HttpMethod.PUT, path).file(png(2)).param("altText", "Opis").with(other))
+            .andExpect(status().isNotFound());
+        mvc.perform(multipart(HttpMethod.PUT, path).file("file", "Tekst".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+            .param("altText", "Opis").with(owner)).andExpect(status().isUnsupportedMediaType());
+        mvc.perform(multipart(HttpMethod.PUT, path).file(new MockMultipartFile("file", "velika.png", "image/png",
+            new byte[2 * 1024 * 1024 + 1])).param("altText", "Opis").with(owner))
+            .andExpect(status().isPayloadTooLarge());
+        mvc.perform(multipart(HttpMethod.PUT, path).file(png(2)).param("altText", "Prva slika").with(owner))
+            .andExpect(status().isNoContent());
+        mvc.perform(get(path).with(owner)).andExpect(status().isOk());
+        mvc.perform(get(path).with(other)).andExpect(status().isNotFound());
+        mvc.perform(delete(path).with(other)).andExpect(status().isNotFound());
+        mvc.perform(get(publicPath + "/image")).andExpect(status().isNotFound());
+
+        setPublication(admin, id, true);
+        mvc.perform(get(publicPath))
+            .andExpect(jsonPath("$.author").value("Ana Urednica"))
+            .andExpect(jsonPath("$.createdAt").isNotEmpty()).andExpect(jsonPath("$.updatedAt").isNotEmpty())
+            .andExpect(jsonPath("$.body").value("Podebljano"))
+            .andExpect(jsonPath("$.bodyHtml").value("<p><strong>Podebljano</strong></p>"))
+            .andExpect(jsonPath("$.imageAlt").value("Prva slika"));
+        mvc.perform(get(publicPath + "/image")).andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.IMAGE_PNG)).andExpect(header().string("Cache-Control", "no-store"));
+
+        mvc.perform(multipart(HttpMethod.PUT, path).file(png(3)).param("altText", "Zamjena").with(admin))
+            .andExpect(status().isNoContent());
+        var replaced = mvc.perform(get(publicPath + "/image")).andReturn().getResponse().getContentAsByteArray();
+        org.junit.jupiter.api.Assertions.assertEquals(3, ImageIO.read(new java.io.ByteArrayInputStream(replaced)).getWidth());
+        mvc.perform(get(publicPath)).andExpect(jsonPath("$.imageAlt").value("Zamjena"));
+        setPublication(admin, id, false);
+        mvc.perform(get(publicPath + "/image")).andExpect(status().isNotFound());
+        mvc.perform(delete(path).with(owner)).andExpect(status().isNoContent());
+        mvc.perform(get(path).with(owner)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void profileRequiresAuthenticationAndValidDisplayName() throws Exception {
+        mvc.perform(put("/api/auth/me").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Ana\"}"))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/auth/me").with(account("CUSTOMER")).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"displayName\":\"  \"}")).andExpect(status().isBadRequest());
+    }
+
+    private long createArticle(RequestPostProcessor actor, String input) throws Exception {
+        return idFrom(mvc.perform(post("/api/cms/articles").with(actor).contentType(MediaType.APPLICATION_JSON)
+            .content(input)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+    }
+
+    private static MockMultipartFile png(int width) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(width, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
+        return new MockMultipartFile("file", "test.png", "image/png", bytes.toByteArray());
     }
 
     @Test

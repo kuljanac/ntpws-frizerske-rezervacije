@@ -83,7 +83,8 @@ class CalendarSyncIntegrationTest {
             .andExpect(jsonPath("$.start.dateTime").value(org.hamcrest.Matchers.startsWith(start.toLocalDate() + "T10:00")))
             .andExpect(jsonPath("$.start.timeZone").value("Europe/Zagreb"))
             .andExpect(jsonPath("$.attendees").doesNotExist())
-            .andExpect(jsonPath("$.description").doesNotExist()).andRespond(withSuccess());
+            .andExpect(jsonPath("$.description").doesNotExist())
+            .andRespond(withSuccess("{\"id\":\"" + id + "\"}", MediaType.APPLICATION_JSON));
         worker.runNext();
         mock.verify();
         assertEquals(0, queued(booking.id()));
@@ -94,7 +95,15 @@ class CalendarSyncIntegrationTest {
             Timestamp.from(moved), Timestamp.from(moved.plusSeconds(1800)), booking.id());
         mock.expect(requestTo(EVENTS + "/" + id)).andExpect(method(HttpMethod.PUT))
             .andExpect(jsonPath("$.start.dateTime").value(org.hamcrest.Matchers.startsWith(start.toLocalDate() + "T11:00")))
-            .andRespond(withSuccess());
+            .andRespond(withSuccess("{\"unexpected\":true}", MediaType.APPLICATION_JSON));
+        worker.runNext();
+        mock.verify();
+        assertEquals(1, attempts(booking.id()));
+
+        jdbc.update("UPDATE google_calendar_queue SET next_attempt_at = now() WHERE appointment_id = ?", booking.id());
+        mock.reset();
+        mock.expect(requestTo(EVENTS + "/" + id)).andExpect(method(HttpMethod.PUT))
+            .andRespond(withSuccess("{\"id\":\"" + id + "\"}", MediaType.APPLICATION_JSON));
         worker.runNext();
         mock.verify();
         assertEquals(0, queued(booking.id()));

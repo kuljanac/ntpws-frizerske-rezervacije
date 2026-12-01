@@ -86,7 +86,6 @@ function Set-BackendEnvironment([string] $Database = 'salon') {
     $env:SERVER_ADDRESS = '127.0.0.1'
     $env:SERVER_PORT = [string]$settings.BackendPort
     $env:SALON_FRONTEND_ORIGIN = 'http://localhost:' + $settings.FrontendPort
-    $env:GOOGLE_CALENDAR_ENABLED = 'false'
 }
 
 function Wait-LocalHttp([string] $Url) {

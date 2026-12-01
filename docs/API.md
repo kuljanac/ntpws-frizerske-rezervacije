@@ -38,6 +38,9 @@ Primjer rezervacije:
 
 Povrat sadrži `id`, `email` i `role: CUSTOMER`.
 `GET /api/auth/me` vraća podatke prijavljenog korisnika; koristi se HTTP Basic.
+Profil uključuje `displayName`, koji je `null` dok se ne podesi. `PUT /api/auth/me`
+s tijelom `{"displayName":"Ana Urednica"}` mijenja samo prikazno ime vlastitog
+računa i vraća ažurirani profil. Neispravno ime vraća 400, a izostanak prijave 401.
 Primjer za lokalno testiranje: `curl -u 'ana@example.com:najmanje12znakova' http://localhost:8080/api/auth/me`.
 
 Lozinke se u bazi čuvaju kao BCrypt hash, a korisnik se registracijom ne može promovirati u ulogu ADMIN.
@@ -138,6 +141,9 @@ Vraćaju samo objavljene vijesti i kategorije s javnim vijestima. Popis ima
 zapisa po stranici). Pretražuje naslov, sažetak i tekst.
 
 CMS rute zahtijevaju HTTP Basic s ulogom `EDITOR` ili `ADMIN`.
+Urednik radi s vlastitim vijestima i slikama te može dohvatiti popis kategorija.
+Administrator ima pristup svim vijestima i upravlja kategorijama, objavom i
+brisanjem vijesti. Pristup tuđem zapisu iz uredničkog CMS-a vraća 404.
 
 | Metoda | Ruta | Djelovanje |
 | --- | --- | --- |
@@ -146,10 +152,20 @@ CMS rute zahtijevaju HTTP Basic s ulogom `EDITOR` ili `ADMIN`.
 | GET, POST | `/api/cms/articles` | Popis sa spomenutim parametrima i opcionalnim `published=true/false`, ili unos nacrta |
 | GET, PUT, DELETE | `/api/cms/articles/{id}` | Čitanje, uređivanje ili brisanje vijesti |
 | PUT | `/api/cms/articles/{id}/publication` | `{published: true}` objavljuje, `{published: false}` vraća u nacrt |
+| GET, PUT, DELETE | `/api/cms/articles/{id}/image` | Pregled, prijenos ili zamjena i uklanjanje slike |
+| GET | `/api/news/{id}/image` | Slika objavljene vijesti ili 404 |
 
 Za unos i izmjene vijesti koriste se `categoryId`, `title`, `summary` i `body`.
-Tekst se prikazuje kao običan tekst. Kreiranje vraća 201 s `{id}`, promjena
-i brisanje vraćaju 204. Brisanje korištene kategorije daje 409.
+Opcionalni `bodyHtml` prima obogaćeni tekst iz uređivača. Backend zadržava
+dozvoljene oznake bez atributa i iz njih izdvaja običan tekst za pretraživanje.
+Starije vijesti zadržavaju običan tekst. Uz vijesti bez pridruženog javnog imena
+prikazuje se „Uredništvo”. API vraća `author`, `createdAt`, `updatedAt`,
+`publishedAt`, `hasImage` i na detalju `imageAlt`.
+
+Kreiranje vraća 201 s `{id}`, promjena i brisanje vraćaju 204. Brisanje korištene
+kategorije daje 409. Prijenos slike koristi multipart polja `file` i `altText`.
+Backend prihvaća JPEG ili PNG do 2 MB i 8 megapiksela, ponovno kodira piksele
+i sprema rezultat u bazu. Prevelika datoteka vraća 413, a neispravna vrsta 415.
 
 ## Google Calendar
 

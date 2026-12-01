@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -50,15 +51,23 @@ public class AuthController {
     @GetMapping("/me")
     public AccountResponse me(Principal principal) {
         return jdbc.queryForObject(
-            "SELECT id, email, role FROM app_users WHERE LOWER(email) = ?",
+            "SELECT id, email, role, display_name FROM app_users WHERE LOWER(email) = ?",
             (rs, i) -> new AccountResponse(rs.getLong("id"), rs.getString("email"),
-                rs.getString("role")),
+                rs.getString("role"), rs.getString("display_name")),
             principal.getName().toLowerCase(Locale.ROOT)
         );
+    }
+
+    @PutMapping("/me")
+    public AccountResponse updateProfile(Principal principal, @Valid @RequestBody ProfileRequest input) {
+        jdbc.update("UPDATE app_users SET display_name = ? WHERE LOWER(email) = ?",
+            input.displayName().strip(), principal.getName().toLowerCase(Locale.ROOT));
+        return me(principal);
     }
 
     public record RegisterRequest(@NotBlank @Email @Size(max = 254) String email,
                                   @NotBlank @Size(min = 12, max = 72) String password) {}
     public record RegistrationResponse(Long id, String email, String role) {}
-    public record AccountResponse(Long id, String email, String role) {}
+    public record ProfileRequest(@NotBlank @Size(max = 80) String displayName) {}
+    public record AccountResponse(Long id, String email, String role, String displayName) {}
 }

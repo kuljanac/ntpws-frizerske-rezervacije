@@ -5,6 +5,8 @@ const errors = {
   404: 'Zapis nije pronađen.',
   409: 'Podaci su se promijenili. Osvježite prikaz i pokušajte ponovno.',
   410: 'Poveznica je istekla ili rezervacija više nije aktivna.',
+  413: 'Slika smije imati najviše 2 MB.',
+  415: 'Odaberite valjanu JPEG ili PNG sliku.',
 }
 
 export class ApiError extends Error {
@@ -19,9 +21,10 @@ export function basicAuth(email, password) {
   return 'Basic ' + btoa(String.fromCharCode(...bytes))
 }
 
-export async function api(path, { method = 'GET', body, auth, signal } = {}) {
-  const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+export async function api(path, { method = 'GET', body, auth, signal, asImage = false } = {}) {
+  const headers = { Accept: asImage ? 'image/png, image/jpeg, application/json' : 'application/json' }
+  const multipart = body instanceof FormData
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (auth) {
     headers.Authorization = auth
     headers['X-Requested-With'] = 'XMLHttpRequest'
@@ -30,13 +33,14 @@ export async function api(path, { method = 'GET', body, auth, signal } = {}) {
   try {
     response = await fetch('/api' + path, {
       method, headers, signal, credentials: 'omit', cache: 'no-store',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || multipart ? body : JSON.stringify(body),
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error
     throw new Error('Poslužitelj nije dostupan. Pokušajte ponovno.')
   }
 
+  if (response.ok && asImage) return response.blob()
   const result = response.headers.get('content-type')?.includes('application/json')
     ? await response.json() : null
   if (!response.ok) throw new ApiError(response.status, result?.message)

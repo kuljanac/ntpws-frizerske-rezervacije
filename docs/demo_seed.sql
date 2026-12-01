@@ -1,4 +1,4 @@
--- Primjer isključivo za praznu razvojnu bazu. Pokrenuti ručno nakon Flyway V6.
+-- Primjer isključivo za razvojnu bazu. Pokrenuti nakon Flyway V7.
 BEGIN;
 INSERT INTO employees (id, display_name, active)
 VALUES (1001, 'Ana Frizer', TRUE), (1002, 'Marko Barber', TRUE)
@@ -19,7 +19,7 @@ FROM (VALUES (1001), (1002)) e(id)
 CROSS JOIN (VALUES (1), (2), (3), (4), (5)) d(iso_day)
 ON CONFLICT (employee_id, iso_day) DO NOTHING;
 
-INSERT INTO news_categories (name) VALUES ('Iz salona') ON CONFLICT DO NOTHING;
+INSERT INTO news_categories (name) VALUES ('Iz salona'), ('Njega kose') ON CONFLICT DO NOTHING;
 
 INSERT INTO news_articles (category_id, title, summary, body, published_at)
 SELECT id, 'Online rezervacije su otvorene', 'Odaberite frizera i rezervirajte svoj termin online.',
@@ -28,6 +28,22 @@ SELECT id, 'Online rezervacije su otvorene', 'Odaberite frizera i rezervirajte s
 FROM news_categories
 WHERE name = 'Iz salona' AND NOT EXISTS (
     SELECT 1 FROM news_articles WHERE title = 'Online rezervacije su otvorene'
+);
+
+INSERT INTO news_articles (category_id, title, summary, body, published_at)
+SELECT id, 'Njega nakon šišanja', 'Savjeti za oblikovanje kod kuće.',
+       'Nakon pranja nježno osušite kosu ručnikom i oblikujte je prema preporuci frizera.', now()
+FROM news_categories
+WHERE name = 'Njega kose' AND NOT EXISTS (
+    SELECT 1 FROM news_articles WHERE title = 'Njega nakon šišanja'
+);
+
+INSERT INTO news_articles (category_id, title, summary, body)
+SELECT id, 'Nova usluga u pripremi', 'Nacrt najave nove usluge.',
+       'Uredništvo priprema detalje i datum objave.'
+FROM news_categories
+WHERE name = 'Iz salona' AND NOT EXISTS (
+    SELECT 1 FROM news_articles WHERE title = 'Nova usluga u pripremi'
 );
 
 SELECT setval(pg_get_serial_sequence('employees', 'id'),

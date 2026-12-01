@@ -118,6 +118,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Account' }
         '401': { description: Potrebna prijava }
+    put:
+      tags: [Authentication]
+      summary: Promjena prikaznog imena vlastitog računa
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 80 }
+            example: { displayName: Ana Urednica }
+      responses:
+        '200':
+          description: Ažurirani profil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+              example: { id: 8, role: EDITOR, email: ana@example.test, displayName: Ana Urednica }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
   /api/admin/services:
     get:
       tags: [Administration]
@@ -463,6 +486,16 @@ paths:
               schema: { $ref: '#/components/schemas/NewsArticle' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/news/{id}/image:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [News]
+      summary: Slika objavljene vijesti
+      responses:
+        '200': { $ref: '#/components/responses/NewsImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/cms/categories:
     get:
       tags: [CMS]
@@ -480,7 +513,7 @@ paths:
         '403': { $ref: '#/components/responses/ForbiddenCms' }
     post:
       tags: [CMS]
-      summary: Dodavanje kategorije
+      summary: Dodavanje kategorije (ADMIN)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -502,7 +535,7 @@ paths:
       - { $ref: '#/components/parameters/Id' }
     put:
       tags: [CMS]
-      summary: Promjena naziva kategorije
+      summary: Promjena naziva kategorije (ADMIN)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -518,7 +551,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [CMS]
-      summary: Brisanje kategorije bez povezanih vijesti
+      summary: Brisanje kategorije bez povezanih vijesti (ADMIN)
       security: [{ basicAuth: [] }]
       responses:
         '204': { description: Kategorija obrisana }
@@ -531,6 +564,7 @@ paths:
     get:
       tags: [CMS]
       summary: Pretraživanje i filtriranje nacrta i objavljenih vijesti
+      description: Administrator vidi sve vijesti, urednik vidi vlastite.
       security: [{ basicAuth: [] }]
       parameters:
         - { $ref: '#/components/parameters/NewsQuery' }
@@ -571,6 +605,7 @@ paths:
     get:
       tags: [CMS]
       summary: Čitanje vijesti za uređivanje
+      description: Uredniku je dostupan samo vlastiti zapis.
       security: [{ basicAuth: [] }]
       responses:
         '200':
@@ -585,6 +620,7 @@ paths:
     put:
       tags: [CMS]
       summary: Promjena sadržaja i kategorije vijesti
+      description: Uredniku je dostupan samo vlastiti zapis.
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -599,7 +635,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [CMS]
-      summary: Brisanje vijesti
+      summary: Brisanje vijesti (ADMIN)
       security: [{ basicAuth: [] }]
       responses:
         '204': { description: Vijest obrisana }
@@ -612,7 +648,7 @@ paths:
       - { $ref: '#/components/parameters/Id' }
     put:
       tags: [CMS]
-      summary: Objava vijesti ili vraćanje u nacrt
+      summary: Objava vijesti ili vraćanje u nacrt (ADMIN)
       security: [{ basicAuth: [] }]
       requestBody:
         required: true
@@ -621,6 +657,52 @@ paths:
             schema: { $ref: '#/components/schemas/NewsPublicationInput' }
       responses:
         '204': { description: Status spremljen }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/cms/articles/{id}/image:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [CMS]
+      summary: Pregled slike vijesti u CMS-u
+      description: Administrator vidi sve slike, urednik slike svojih vijesti. Uključuje nacrte.
+      security: [{ basicAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/NewsImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [CMS]
+      summary: Prijenos ili zamjena slike vlastite vijesti, odnosno bilo koje za administratora
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, altText]
+              properties:
+                file: { type: string, format: binary, description: JPEG ili PNG do 2 MB i 8 megapiksela }
+                altText: { type: string, minLength: 1, maxLength: 160, example: Unutrašnjost salona }
+      responses:
+        '204': { description: Slika spremljena }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: Slika ili zahtjev su preveliki }
+        '415': { description: Slika nije valjani JPEG ili PNG }
+    delete:
+      tags: [CMS]
+      summary: Uklanjanje slike vlastite vijesti, odnosno bilo koje za administratora
+      security: [{ basicAuth: [] }]
+      responses:
+        '204': { description: Slika uklonjena }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/AuthRequired' }
         '403': { $ref: '#/components/responses/ForbiddenCms' }
@@ -672,7 +754,14 @@ components:
     AuthRequired:
       description: Potrebna prijava
     ForbiddenCms:
-      description: Potrebna uloga EDITOR ili ADMIN
+      description: Uloga nema dopuštenje za ovu radnju CMS-a
+    NewsImage:
+      description: JPEG ili PNG slika. Odgovor se ne predmemorira.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
     ManageGone:
       description: Poveznica je istekla ili rezervacija više nije aktivna
       content:
@@ -829,6 +918,7 @@ components:
         title: { type: string, minLength: 1, maxLength: 160 }
         summary: { type: string, minLength: 1, maxLength: 400 }
         body: { type: string, minLength: 1, maxLength: 20000, description: Običan tekst }
+        bodyHtml: { type: string, maxLength: 20000, nullable: true, description: Opcionalan HTML koji poslužitelj sanitizira }
         categoryId: { type: integer, format: int64, minimum: 1 }
     NewsPublicationInput:
       type: object
@@ -837,12 +927,15 @@ components:
         published: { type: boolean }
     NewsCard:
       type: object
-      required: [id, title, summary, category, updatedAt, publishedAt]
+      required: [id, title, summary, category, author, createdAt, updatedAt, publishedAt, hasImage]
       properties:
         id: { type: integer, format: int64 }
         title: { type: string }
         summary: { type: string }
         category: { $ref: '#/components/schemas/NewsCategory' }
+        author: { type: string, example: Ana Urednica }
+        createdAt: { type: string, format: date-time }
+        hasImage: { type: boolean }
         updatedAt: { type: string, format: date-time }
         publishedAt: { type: string, format: date-time, nullable: true }
     NewsArticle:
@@ -852,6 +945,8 @@ components:
           required: [body]
           properties:
             body: { type: string }
+            bodyHtml: { type: string, nullable: true, example: '<p>Dobro došli u <strong>Atelje</strong>.</p>' }
+            imageAlt: { type: string, nullable: true }
     NewsPage:
       type: object
       required: [items, hasMore]
@@ -879,6 +974,7 @@ components:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         role: { type: string, enum: [CUSTOMER, EMPLOYEE, EDITOR, ADMIN] }
+        displayName: { type: string, nullable: true, maxLength: 80 }
     ServiceInput:
       type: object
       required: [name, durationMinutes, priceEur]

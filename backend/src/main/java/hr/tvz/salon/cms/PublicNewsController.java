@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,7 +27,7 @@ class PublicNewsController {
     public Page list(@RequestParam(defaultValue = "") @Size(max = 120) String q,
                      @RequestParam(required = false) @Positive Long categoryId,
                      @RequestParam(defaultValue = "0") @PositiveOrZero int page) {
-        return news.articles(q, categoryId, page, true);
+        return news.articles(q, categoryId, page, true, null);
     }
 
     @GetMapping("/categories")
@@ -36,6 +37,11 @@ class PublicNewsController {
 
     @GetMapping("/{id}")
     public Article article(@PathVariable @Positive long id) {
-        return news.article(id, true);
+        return news.article(id, true, null);
+    }
+
+    @GetMapping("/{id}/image")
+    public ResponseEntity<byte[]> image(@PathVariable @Positive long id) {
+        return news.image(id, true, null).response();
     }
 }

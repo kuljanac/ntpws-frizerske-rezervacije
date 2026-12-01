@@ -10,6 +10,10 @@ Spring Boot šalje potvrđene rezervacije u jedan kalendar salona. Upis rezervac
 4. U [Google OAuth 2.0 Playgroundu](https://developers.google.com/oauthplayground/) otvori postavke. Uključi **Use your own OAuth credentials**, unesi ID i secret tog klijenta, odaberi **Offline** i **Consent Screen**. U prvom koraku autoriziraj scope `https://www.googleapis.com/auth/calendar.events.owned` računom koji posjeduje demo kalendar. U drugom koraku klikni **Exchange authorization code for tokens** i spremi **refresh token**.
 5. Postavi sljedeće varijable u okruženju procesa Spring Boot pa ponovno pokreni backend. Vjerodajnice pohrani u lokalno okruženje ili spremište tajni. Datoteka `.env.example` je predložak. Spring Boot sam ne učitava `.env`.
 
+Na Windowsu možeš postaviti varijable u istom PowerShellu iz kojeg pokrećeš
+`.\salon.cmd pokreni`. Ako aplikacija već radi, prvo je zaustavi naredbom
+`.\salon.cmd zaustavi` kako bi novi backend preuzeo postavke.
+
 | Varijabla | Vrijednost |
 | --- | --- |
 | `GOOGLE_CALENDAR_ENABLED` | `true` za uključivanje integracije |
@@ -27,6 +31,6 @@ Refresh token za vanjsku aplikaciju u načinu **Testing** s ovim scopeom istječ
 3. Otkaži rezervaciju kao gost ili administrator. Događaj treba nestati iz Google Calendara.
 4. Ako prikaz pokazuje ponovne pokušaje, provjeri pristup kalendaru i OAuth postavke. Backend ponavlja neuspjele pozive uz rastući razmak do pet minuta. Red se puni i kada je integracija isključena. Uključivanje obrađuje promjene nastale nakon migracije V6.
 
-Automatizirani testovi koriste PostgreSQL i simulirane odgovore Googlea za osvježavanje tokena, ponovni pokušaj, kreiranje, promjenu i brisanje događaja. Živa provjera traži konfiguriran Google račun.
+Automatizirani testovi koriste PostgreSQL i simulirane odgovore Googlea za osvježavanje tokena, HTTP 503, uspješan HTTP odgovor bez očekivanog identifikatora događaja, ponovni pokušaj, kreiranje, promjenu i brisanje događaja. Obje neuspješne sinkronizacije ostavljaju zapis u redu. Živa provjera traži OAuth vjerodajnice vlasnika zasebnog testnog kalendara.
 
 [Google OAuth za web poslužitelje](https://developers.google.com/identity/protocols/oauth2/web-server) · [Calendar API scopeovi](https://developers.google.com/workspace/calendar/api/auth)

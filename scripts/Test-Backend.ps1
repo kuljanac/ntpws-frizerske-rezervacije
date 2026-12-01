@@ -4,6 +4,7 @@ Start-LocalPostgres
 Set-BackendEnvironment -Database salon_test
 $env:SALON_ADMIN_EMAIL = ''
 $env:SALON_ADMIN_PASSWORD = ''
+$env:GOOGLE_CALENDAR_ENABLED = 'false'
 try {
     & $script:Maven -B -ntp -f (Join-Path $script:ProjectRoot 'backend/pom.xml') test
     if ($LASTEXITCODE -ne 0) { throw 'Backend testovi nisu prosli.' }

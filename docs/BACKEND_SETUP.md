@@ -20,7 +20,7 @@ CREATE USER salon WITH PASSWORD 'LOKALNA_LOZINKA';
 CREATE DATABASE salon OWNER salon;
 ```
 
-Flyway prilikom pokretanja primjenjuje migracije V1–V6.
+Flyway prilikom pokretanja primjenjuje migracije V1–V7.
 Za migraciju `btree_gist` korisnik mora imati odgovarajuća prava.
 
 Postavi varijable okoline prije pokretanja:
@@ -45,7 +45,7 @@ Za demo urednika registriraj zaseban račun u Reactu i na lokalnoj demo bazi pro
 UPDATE app_users SET role = 'EDITOR' WHERE email = 'urednik@example.test';
 ```
 
-Prijavi se ponovno da React prikaže CMS. `EDITOR` može raditi s vijestima i kategorijama, a administracija salona ostaje dostupna ulozi `ADMIN`. Registracija dodjeljuje samo `CUSTOMER`.
+Prijavi se ponovno da React prikaže CMS. `EDITOR` može stvarati i uređivati svoje vijesti i slike te birati postojeću kategoriju. `ADMIN` može uređivati sve vijesti, objavljivati, povlačiti i brisati ih te upravljati kategorijama. Registracija dodjeljuje samo `CUSTOMER`.
 
 ```bash
 cd backend

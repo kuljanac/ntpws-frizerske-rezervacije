@@ -59,15 +59,23 @@ class GoogleCalendarClient {
         var event = Map.of("id", eventId, "summary", "Rezervacija #" + bookingId,
             "start", calendarTime(start), "end", calendarTime(end));
         try {
-            http.put().uri(EVENTS + "/{eventId}", calendarId, eventId)
+            EventResult result = http.put().uri(EVENTS + "/{eventId}", calendarId, eventId)
                 .headers(headers -> headers.setBearerAuth(token))
-                .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().toBodilessEntity();
+                .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().body(EventResult.class);
+            requireEventId(result, eventId);
         } catch (RestClientResponseException ex) {
             if (!missing(ex)) {
                 throw ex;
             }
-            http.post().uri(EVENTS, calendarId).headers(headers -> headers.setBearerAuth(token))
-                .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().toBodilessEntity();
+            EventResult result = http.post().uri(EVENTS, calendarId).headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().body(EventResult.class);
+            requireEventId(result, eventId);
+        }
+    }
+
+    private static void requireEventId(EventResult result, String expected) {
+        if (result == null || !expected.equals(result.id())) {
+            throw new IllegalStateException("Google Calendar nije vratio očekivani ID događaja");
         }
     }
 
@@ -112,4 +120,5 @@ class GoogleCalendarClient {
 
     private record Token(@JsonProperty("access_token") String value,
                          @JsonProperty("expires_in") long lifetime) {}
+    private record EventResult(String id) {}
 }
