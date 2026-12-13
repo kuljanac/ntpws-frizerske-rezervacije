@@ -63,16 +63,19 @@ Backend je napisan u Javi (Spring Boot). U tablici su sigurnosni zahtjevi iz upu
 Preduvjeti: Windows 10 ili 11 (x64), PowerShell 7 i internet za prvu pripremu. Instalacija servisa nije potrebna.
 
 ```powershell
-.\scripts\Setup-Local.ps1     # prvi put: preuzima PostgreSQL 17, Javu 17, Maven i Node.js u %LOCALAPPDATA%\SalonRezervacije
-.\salon.cmd pokreni           # pokreće bazu, backend i frontend
-.\salon.cmd prijava           # ispisuje demo račune i lozinke, admin lozinku kopira u međuspremnik
+.\scripts\Setup-Local.ps1     # prvi put: preuzima PostgreSQL 17 (s pgAdminom), Javu 17, Maven i Node.js u %LOCALAPPDATA%\SalonRezervacije
+.\salon.cmd                   # sve odjednom; isto radi i dvoklik na salon.cmd
 ```
+
+`salon.cmd` bez naredbe ponovno izgradi aplikaciju ako se kod promijenio, pokrene bazu, backend i frontend, otvori stranicu u pregledniku i pgAdmin s bazom te ispiše demo račune i lozinku baze.
 
 Aplikacija je na **http://localhost:5173**, a backend na `127.0.0.1:8080`. Pri prvom pokretanju Flyway izvodi migracije, backend kreira demo račune, a skripta učitava demo podatke.
 
 | Naredba | Djelovanje |
 | --- | --- |
+| `.\salon.cmd` ili `.\salon.cmd sve` | Izgradnja po potrebi, pokretanje svega, preglednik, pgAdmin i ispis računa |
 | `.\salon.cmd pokreni` / `zaustavi` | Pokretanje i zaustavljanje baze, backenda i frontenda |
+| `.\salon.cmd pgadmin` | pgAdmin sa serverom „Atelje (lokalno)” (baza `salon`); lozinku baze kopira u međuspremnik. Ima vlastite postavke i ne dira instalirani pgAdmin |
 | `.\salon.cmd pripremi` | Ponovna izgradnja backenda i frontenda nakon promjene koda |
 | `.\salon.cmd prijava` | Demo računi (administrator, urednik, registrirani korisnik) s lokalnim lozinkama |
 | `.\salon.cmd demo` | Ponovno učitavanje demo podataka; postojeće zapise ne mijenja |
@@ -98,7 +101,7 @@ Lozinke baze i demo računa generiraju se pri pripremi. Spremaju se u `%LOCALAPP
    | `SALON_COOKIE_SECURE` | `true` na HTTPS instalaciji (kolačić sesije samo preko HTTPS-a) |
    | `GOOGLE_CALENDAR_*` | Uključivanje i OAuth podaci kalendara, vidi [upute](docs/GOOGLE_CALENDAR.md) |
 
-3. Backend: `cd backend && mvn spring-boot:run`. Flyway primjenjuje migracije V1–V12.
+3. Backend: `cd backend && mvn spring-boot:run`. Flyway primjenjuje migracije V1–V13.
 4. Demo podaci: nakon prvog pokretanja backenda izvedi `psql -f docs/demo_seed.sql` nad bazom `salon`.
 5. Frontend: `cd frontend && npm ci && npm run dev`. Vite prosljeđuje `/api` na backend; drukčiji port postavi varijablom `SALON_API_TARGET`.
 

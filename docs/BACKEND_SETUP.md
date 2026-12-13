@@ -20,7 +20,7 @@ CREATE USER salon WITH PASSWORD 'LOKALNA_LOZINKA';
 CREATE DATABASE salon OWNER salon;
 ```
 
-Flyway prilikom pokretanja primjenjuje migracije V1–V12.
+Flyway prilikom pokretanja primjenjuje migracije V1–V13.
 Za migraciju `btree_gist` korisnik mora imati odgovarajuća prava.
 
 Postavi varijable okoline prije pokretanja:

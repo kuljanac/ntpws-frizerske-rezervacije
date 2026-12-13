@@ -4,6 +4,7 @@ $settings = Get-LocalSettings
 Write-Host ('Stranica: http://localhost:' + $settings.FrontendPort)
 Write-Host ('PostgreSQL: 127.0.0.1:' + $settings.DatabasePort + '/salon')
 Write-Host ('Korisnik baze: ' + $settings.DatabaseUser)
+Write-Host ('Lozinka baze: ' + (Get-PlainPassword $settings.DatabasePassword))
 Write-Host ''
 Write-Host 'Lokalni demo racuni (lozinke su generirane na ovom racunalu i nisu u repozitoriju):'
 foreach ($account in @(
