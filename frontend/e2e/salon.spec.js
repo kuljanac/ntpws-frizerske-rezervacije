@@ -33,6 +33,12 @@ async function fixture(request, date) {
   return { serviceId: service.id, employeeId: employee.id, name, displayName }
 }
 
+async function confirmAction(page, trigger, label) {
+  await trigger.click()
+  await page.getByRole('dialog').getByRole('button', { name: label, exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 async function login(page, email, password) {
   await page.getByLabel('E-mail', { exact: true }).fill(email)
   await page.getByLabel('Lozinka', { exact: true }).fill(password)
@@ -52,6 +58,9 @@ test('guest books, reopens a private link, changes the time, and cancels on mobi
   await page.getByLabel('Frizer', { exact: true }).selectOption(String(item.employeeId))
   await page.getByLabel('Datum', { exact: true }).fill(date.toISODate())
   await page.getByRole('button', { name: '09:00', exact: true }).click()
+  await page.getByRole('button', { name: 'Potvrdi rezervaciju' }).click()
+  await expect(page.getByText('Ispunite ovo polje.').first()).toBeVisible()
+  await expect(page.getByLabel('Ime i prezime')).toBeFocused()
   await page.getByLabel('Ime i prezime').fill('Gost Demo')
   await page.getByLabel('E-mail', { exact: true }).fill('gost@example.test')
   const concurrent = await request.post('/api/bookings', { data: {
@@ -78,8 +87,13 @@ test('guest books, reopens a private link, changes the time, and cancels on mobi
   await expect(page.getByRole('status').filter({ hasText: 'Termin je promijenjen.' })).toBeVisible()
   await page.goto(privateLink)
   await expect(page.getByText(new RegExp('^' + item.displayName + '.*10:15.*10:45$'))).toBeVisible()
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Otkaži rezervaciju' }).click()
+  const question = page.getByRole('dialog', { name: 'Želite li otkazati rezervaciju?' })
+  await expect(question).toContainText(item.name)
+  await question.getByRole('button', { name: 'Odustani' }).click()
+  await expect(question).toBeHidden()
+  await expect(page.getByRole('heading', { name: item.name })).toBeVisible()
+  await confirmAction(page, page.getByRole('button', { name: 'Otkaži rezervaciju' }), 'Otkaži rezervaciju')
   await expect(page.getByText('Rezervacija je otkazana.')).toBeVisible()
   await page.goto(privateLink)
   await expect(page.getByRole('alert')).toContainText('rezervacija više nije aktivna')
@@ -128,8 +142,7 @@ test('administrator edits the catalog and schedule, manages absences, and cancel
   await page.getByRole('button', { name: 'Dodaj odsutnost' }).click()
   const absence = page.locator('.record').filter({ hasText: 'Odsutnost ' + key })
   await expect(absence).toBeVisible()
-  page.once('dialog', (dialog) => dialog.accept())
-  await absence.getByRole('button', { name: 'Ukloni' }).click()
+  await confirmAction(page, absence.getByRole('button', { name: 'Ukloni' }), 'Ukloni')
   await expect(page.getByText('Odsutnost je uklonjena.')).toBeVisible()
 
   const employees = await admin(request, 'GET', '/employees')
@@ -144,15 +157,13 @@ test('administrator edits the catalog and schedule, manages absences, and cancel
   await page.getByRole('button', { name: 'Rezervacije', exact: true }).click()
   const booking = page.locator('.record').filter({ hasText: 'Klijent ' + key })
   await expect(booking).toContainText('Potvrđena')
-  page.once('dialog', (dialog) => dialog.accept())
-  await booking.getByRole('button', { name: 'Otkaži', exact: true }).click()
+  await confirmAction(page, booking.getByRole('button', { name: 'Otkaži', exact: true }), 'Otkaži')
   await expect(booking).toContainText('Otkazana')
   await page.getByRole('button', { name: 'Google Calendar' }).click()
   await expect(page.getByText('Na čekanju', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Usluge', exact: true }).click()
-  page.once('dialog', (dialog) => dialog.accept())
-  await serviceRecord.getByRole('button', { name: 'Deaktiviraj' }).click()
+  await confirmAction(page, serviceRecord.getByRole('button', { name: 'Deaktiviraj' }), 'Deaktiviraj')
   await expect(serviceRecord).toContainText('Deaktivirano')
 })
 
@@ -233,8 +244,7 @@ test('registration signs in a customer and CMS publishes only after an explicit 
   await expect.poll(() => guest.getByRole('img', { name: 'Zamjenska slika' })
     .evaluate((img) => img.naturalWidth)).toBe(4)
 
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: 'Ukloni sliku' }).click()
+  await confirmAction(page, page.getByRole('button', { name: 'Ukloni sliku' }), 'Ukloni sliku')
   await expect(page.getByText('Slika je uklonjena.')).toBeVisible()
   await guest.reload()
   await expect(guest.getByRole('heading', { name: title })).toBeVisible()

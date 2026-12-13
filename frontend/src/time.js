@@ -7,6 +7,14 @@ export function today() {
   return DateTime.now().setZone(salonZone).toISODate()
 }
 
+export function salonDate(instant) {
+  return DateTime.fromISO(instant).setZone(salonZone).toISODate()
+}
+
+export function nextDay(date) {
+  return DateTime.fromISO(date).plus({ days: 1 }).toISODate()
+}
+
 export function salonDateTime(value) {
   const local = DateTime.fromISO(value, { zone: salonZone })
   if (!local.isValid || local.toFormat("yyyy-MM-dd'T'HH:mm") !== value) {

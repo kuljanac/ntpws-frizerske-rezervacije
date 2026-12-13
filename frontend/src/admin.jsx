@@ -4,7 +4,7 @@ import { api, withQuery } from './api.js'
 import { useAction, useQuery } from './hooks.js'
 import { roles } from './project.jsx'
 import { formatDateTime, formatPrice, formatTime, salonDateTime } from './time.js'
-import { EmployeeSelect, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
+import { ConfirmButton, EmployeeSelect, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
 
 const tabs = () => [
   ['services', text("admin.usluge")], ['employees', text("admin.frizeri")], ['schedule', text("admin.raspored_i_dodjele")],
@@ -110,14 +110,11 @@ function CatalogPanel({ services = false }) {
         <div className="actions">
           <button type="button" className="button secondary small" disabled={state.pending}
             onClick={() => setEditing(item)}>{text("admin.uredi")}</button>
-          {item.active && <button type="button" className="button danger small" disabled={state.pending}
-            onClick={() => {
-              if (window.confirm(text("admin.deaktivirati_ovaj_zapis"))) {
-                state.mutate(path + '/' + item.id, 'DELETE', undefined, text("admin.zapis_je_deaktiviran"), () => {
-                  if (editing?.id === item.id) setEditing(null)
-                })
-              }
-            }}>{text("admin.deaktiviraj")}</button>}
+          {item.active && <ConfirmButton className="button danger small" disabled={state.pending}
+            question={text("admin.deaktivirati_ovaj_zapis")} detail={item.name || item.displayName}
+            onConfirm={() => state.mutate(path + '/' + item.id, 'DELETE', undefined, text("admin.zapis_je_deaktiviran"), () => {
+              if (editing?.id === item.id) setEditing(null)
+            })}>{text("admin.deaktiviraj")}</ConfirmButton>}
         </div>
       </div>)}
     </div>}
@@ -236,12 +233,11 @@ function AbsencePanel() {
           <p>{formatDateTime(item.startsAt)} – {formatDateTime(item.endsAt)}</p>
           {item.reason && <p className="muted">{item.reason}</p>}
         </div>
-        <button type="button" className="button danger small" disabled={state.pending}
-          onClick={() => {
-            if (window.confirm(text("admin.ukloniti_ovu_odsutnost"))) {
-              state.mutate('/absences/' + item.id, 'DELETE', undefined, text("admin.odsutnost_je_uklonjena"))
-            }
-          }}>{text("admin.ukloni")}</button>
+        <ConfirmButton className="button danger small" disabled={state.pending}
+          question={text("admin.ukloniti_ovu_odsutnost")}
+          detail={formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)}
+          onConfirm={() => state.mutate('/absences/' + item.id, 'DELETE', undefined, text("admin.odsutnost_je_uklonjena"))}>
+          {text("admin.ukloni")}</ConfirmButton>
       </div>)}
     </div>}
   </section>
@@ -269,12 +265,11 @@ function BookingsPanel() {
             {' · '}{statuses()[booking.status] || booking.status}</p>
           <CalendarState booking={booking} />
         </div>
-        {['PENDING', 'CONFIRMED'].includes(booking.status) && <button type="button" className="button danger small"
-          disabled={state.pending} onClick={() => {
-            if (window.confirm(text("admin.otkazati_rezervaciju"))) {
-              state.mutate('/bookings/' + booking.id + '/cancel', 'PUT', undefined, text("admin.rezervacija_je_otkazana"))
-            }
-          }}>{text("admin.otkazi")}</button>}
+        {['PENDING', 'CONFIRMED'].includes(booking.status) && <ConfirmButton className="button danger small"
+          disabled={state.pending} question={text("admin.otkazati_rezervaciju")}
+          detail={booking.customerName + ' · ' + formatDateTime(booking.startsAt)}
+          onConfirm={() => state.mutate('/bookings/' + booking.id + '/cancel', 'PUT', undefined, text("admin.rezervacija_je_otkazana"))}>
+          {text("admin.otkazi")}</ConfirmButton>}
       </div>)}
     </div>}
   </section>
@@ -302,11 +297,8 @@ function UsersPanel({ ownId }) {
   }
 
   function setActive(user, active) {
-    const question = active ? text("admin.aktivirati_racun") : text("admin.deaktivirati_racun_korisnik_ce_odmah_biti_odjavljen")
-    if (window.confirm(question + '\n' + user.email)) {
-      state.mutate('/users/' + user.id + '/active', 'PUT', { active },
-        active ? text("admin.racun_je_aktiviran") : text("admin.racun_je_deaktiviran"))
-    }
+    state.mutate('/users/' + user.id + '/active', 'PUT', { active },
+      active ? text("admin.racun_je_aktiviran") : text("admin.racun_je_deaktiviran"))
   }
 
   return <section className="stack">
@@ -340,9 +332,10 @@ function UsersPanel({ ownId }) {
                 text("admin.uloga_je_promijenjena"))}>
               {Object.entries(roles()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></Field>
-            <button type="button" className={user.active ? 'button danger small' : 'button secondary small'}
-              disabled={state.pending} onClick={() => setActive(user, !user.active)}>
-              {user.active ? text("admin.deaktiviraj") : text("admin.aktiviraj")}</button>
+            <ConfirmButton className={user.active ? 'button danger small' : 'button secondary small'}
+              disabled={state.pending} onConfirm={() => setActive(user, !user.active)} detail={user.email}
+              question={user.active ? text("admin.deaktivirati_racun_korisnik_ce_odmah_biti_odjavljen") : text("admin.aktivirati_racun")}>
+              {user.active ? text("admin.deaktiviraj") : text("admin.aktiviraj")}</ConfirmButton>
           </div>}
       </div>)}
     </div>}

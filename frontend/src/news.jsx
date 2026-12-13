@@ -5,7 +5,7 @@ import { api, withQuery } from './api.js'
 import { useAction, useQuery } from './hooks.js'
 import { formatDate, formatDateTime } from './time.js'
 import { ArticleImageEditor, RichTextEditor } from './news-editor.jsx'
-import { ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
+import { ConfirmButton, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
 
 function useFilters() {
   const [values, setValues] = useState({ q: '', categoryId: '', published: '' })
@@ -162,13 +162,11 @@ function CategoryEditor({ categories, state }) {
         <div className="actions">
           <button type="button" className="button secondary small" disabled={state.pending}
             onClick={() => setEditing(category)}>{text("admin.uredi")}</button>
-          <button type="button" className="button danger small" disabled={state.pending} onClick={() => {
-            if (window.confirm(text("news.obrisati_kategoriju"))) {
-              state.mutate('/categories/' + category.id, 'DELETE', undefined, text("news.kategorija_je_obrisana"), () => {
-                if (editing?.id === category.id) setEditing(null)
-              })
-            }
-          }}>{text("news.obrisi")}</button>
+          <ConfirmButton className="button danger small" disabled={state.pending}
+            question={text("news.obrisati_kategoriju")} detail={category.name}
+            onConfirm={() => state.mutate('/categories/' + category.id, 'DELETE', undefined, text("news.kategorija_je_obrisana"), () => {
+              if (editing?.id === category.id) setEditing(null)
+            })}>{text("news.obrisi")}</ConfirmButton>
         </div>
       </div>)}
     </div>
@@ -268,14 +266,12 @@ function ArticleEditor({ isAdmin, categories }) {
             state.mutate('/articles/' + item.id + '/publication', 'PUT', { published: !item.publishedAt },
               item.publishedAt ? text("news.vijest_je_vracena_u_nacrt") : text("news.vijest_je_objavljena"), () => setSelected(null))
           }}>{item.publishedAt ? text("news.vrati_u_nacrt") : text("news.objavi")}</button>}
-          {isAdmin && <button type="button" className="button danger small" disabled={state.pending} onClick={() => {
-            if (window.confirm(text("news.obrisati_ovu_vijest"))) {
-                state.mutate('/articles/' + item.id, 'DELETE', undefined, text("news.vijest_je_obrisana"), () => {
-                  setSelected(null)
-                  setImageId(null)
-                })
-            }
-          }}>{text("news.obrisi")}</button>}
+          {isAdmin && <ConfirmButton className="button danger small" disabled={state.pending}
+            question={text("news.obrisati_ovu_vijest")} detail={item.title}
+            onConfirm={() => state.mutate('/articles/' + item.id, 'DELETE', undefined, text("news.vijest_je_obrisana"), () => {
+              setSelected(null)
+              setImageId(null)
+            })}>{text("news.obrisi")}</ConfirmButton>}
         </div>
       </div>)}
     </div>

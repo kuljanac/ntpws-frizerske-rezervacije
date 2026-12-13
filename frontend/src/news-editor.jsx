@@ -1,7 +1,7 @@
 import { text } from './site-text.js'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
-import { ErrorMessage, Field, QueryFeedback } from './ui.jsx'
+import { ConfirmButton, ErrorMessage, Field, QueryFeedback } from './ui.jsx'
 
 const formatting = () => [
   [text("news-editor.podebljano"), 'bold'], [text("news-editor.kurziv"), 'italic'],
@@ -77,12 +77,10 @@ export function ArticleImageEditor({ article, state, close }) {
       <p className="muted">{text("news-editor.najvise_2_mb_i_8_megapiksela")}</p>
       <div className="actions">
         <button className="button" disabled={state.pending}>{article.hasImage ? text("news-editor.zamijeni_sliku") : text("news-editor.prenesi_sliku")}</button>
-        {article.hasImage && <button type="button" className="button danger" disabled={state.pending}
-          onClick={() => {
-            if (window.confirm(text("news-editor.ukloniti_sliku_s_ove_vijesti"))) {
-              state.mutate(path, 'DELETE', undefined, text("news-editor.slika_je_uklonjena"))
-            }
-          }}>{text("news-editor.ukloni_sliku")}</button>}
+        {article.hasImage && <ConfirmButton className="button danger" disabled={state.pending}
+          question={text("news-editor.ukloniti_sliku_s_ove_vijesti")} detail={article.title}
+          onConfirm={() => state.mutate(path, 'DELETE', undefined, text("news-editor.slika_je_uklonjena"))}>
+          {text("news-editor.ukloni_sliku")}</ConfirmButton>}
         <button type="button" className="button secondary" onClick={close}>{text("news-editor.zatvori")}</button>
       </div>
     </form>

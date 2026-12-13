@@ -10,7 +10,7 @@ Svi testovi koriste izmišljene podatke (`@example.test`, `@salon.local`).
 | Rezervacija, dvostruki upis, promjena, otkazivanje i istek tokena, uz provjeru u bazi | `.\salon.cmd provjeri` | 5 provjera, sve prolaze |
 | OpenAPI ugovor i JSON Schema (valjan i nevaljan primjer) | `npm run check:api` u mapi `frontend` | 41 putanja; valjan primjer prihvaćen, nevaljan odbijen |
 | Frontend jedinični testovi (vremenska zona, ljetno vrijeme) | `npm test` u mapi `frontend` | 4 testa prolaze |
-| Preglednički E2E (Playwright, Edge): rezervacija na mobitelu, administracija, registracija i CMS | `npm run test:e2e` uz backend na bazi `salon_test` | 3 testa prolaze |
+| Preglednički E2E (Playwright, Edge): rezervacija na mobitelu, poruke uz prazna polja, potvrde u prozoru aplikacije (odustajanje i potvrda), administracija, registracija i CMS | `npm run test:e2e` uz backend na bazi `salon_test` | 3 testa prolaze |
 | Pregled u pregledniku (desktop i mobilni) | `pwsh scripts/Capture-Screenshots.ps1` | 17 snimki u [screenshots](screenshots/) |
 | Kontinuirana integracija | GitHub Actions, [backend-tests.yml](../.github/workflows/backend-tests.yml) | `mvn test` uz PostgreSQL na svaki push |
 
@@ -49,7 +49,6 @@ Svi testovi koriste izmišljene podatke (`@example.test`, `@salon.local`).
 | `<script>` u tekstu vijesti | Uklonjen | Javni `bodyHtml` sadrži samo `<p>` i `<strong>` |
 | Brisanje kategorije s vijestima | 409 | 409 „Kategorija se koristi u vijestima” |
 | Dva istodobna zahtjeva za isti termin | Uspije samo jedan | Jedan 201, drugi 409 (`BookingIntegrationTest`) |
-
 ## Ispis zadnjeg izvođenja `.\salon.cmd scenariji`
 
 | Scenarij | Očekivano | Dobiveno | Prošlo |
