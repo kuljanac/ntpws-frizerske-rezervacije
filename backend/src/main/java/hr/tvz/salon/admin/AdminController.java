@@ -89,7 +89,7 @@ public class AdminController {
                 return;
             }
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Djelatnik ili usluga ne postoje");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.djelatnik_ili_usluga_ne_postoje");
         }
     }
 
@@ -99,7 +99,7 @@ public class AdminController {
             jdbc.update("DELETE FROM employee_services WHERE employee_id = ? AND service_id = ?",
                         employeeId, serviceId);
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.CONFLICT, "Dodjela se koristi u postojećim rezervacijama");
+            throw new BookingException(HttpStatus.CONFLICT, "error.dodjela_se_koristi_u_postojecim_rezervacijama");
         }
     }
 
@@ -107,7 +107,7 @@ public class AdminController {
     public void setHours(@PathVariable long employeeId, @PathVariable int day,
                          @Valid @RequestBody HoursInput input) {
         if (day < 1 || day > 7 || !input.startTime().isBefore(input.endTime())) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Neispravno radno vrijeme");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.neispravno_radno_vrijeme");
         }
         try {
             jdbc.update(
@@ -116,14 +116,14 @@ public class AdminController {
                 "SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time",
                 employeeId, day, input.startTime(), input.endTime());
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Djelatnik ne postoji");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.djelatnik_ne_postoji");
         }
     }
 
     @DeleteMapping("/employees/{employeeId}/hours/{day}")
     public void deleteHours(@PathVariable long employeeId, @PathVariable int day) {
         if (day < 1 || day > 7) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Neispravan dan");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.neispravan_dan");
         }
         jdbc.update("DELETE FROM working_hours WHERE employee_id = ? AND iso_day = ?",
                     employeeId, day);
@@ -132,13 +132,17 @@ public class AdminController {
     @GetMapping("/bookings")
     public List<AdminBooking> bookings() {
         return jdbc.query(
-            "SELECT id, employee_id, service_id, customer_name, customer_email, starts_at, ends_at, status " +
-            "FROM appointments ORDER BY starts_at DESC LIMIT 100",
+            "SELECT a.id, employee_id, service_id, customer_name, customer_email, starts_at, ends_at, status, " +
+            "calendar_synced_at, calendar_event_link, q.appointment_id IS NOT NULL AS calendar_pending " +
+            "FROM appointments a LEFT JOIN google_calendar_queue q ON q.appointment_id = a.id " +
+            "ORDER BY starts_at DESC LIMIT 100",
             (rs, row) -> new AdminBooking(
                 rs.getLong("id"), rs.getLong("employee_id"), rs.getLong("service_id"),
                 rs.getString("customer_name"), rs.getString("customer_email"),
                 rs.getTimestamp("starts_at").toInstant(),
-                rs.getTimestamp("ends_at").toInstant(), rs.getString("status"))
+                rs.getTimestamp("ends_at").toInstant(), rs.getString("status"),
+                rs.getTimestamp("calendar_synced_at") == null ? null : rs.getTimestamp("calendar_synced_at").toInstant(),
+                rs.getString("calendar_event_link"), rs.getBoolean("calendar_pending"))
         );
     }
 
@@ -148,13 +152,13 @@ public class AdminController {
             "UPDATE appointments SET status = 'CANCELLED' " +
             "WHERE id = ? AND status IN ('PENDING','CONFIRMED')", id);
         if (updated == 0) {
-            throw new BookingException(HttpStatus.CONFLICT, "Rezervacija ne postoji ili nije aktivna");
+            throw new BookingException(HttpStatus.CONFLICT, "error.rezervacija_ne_postoji_ili_nije_aktivna");
         }
     }
 
     private void requireUpdated(int rows) {
         if (rows == 0) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Resurs nije pronađen");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.resurs_nije_pronaden");
         }
     }
 
@@ -168,5 +172,6 @@ public class AdminController {
     public record AdminBooking(Long id, Long employeeId, Long serviceId,
                                String customerName, String customerEmail,
                                java.time.Instant startsAt, java.time.Instant endsAt,
-                               String status) {}
+                               String status, java.time.Instant calendarSyncedAt,
+                               String calendarEventLink, boolean calendarPending) {}
 }

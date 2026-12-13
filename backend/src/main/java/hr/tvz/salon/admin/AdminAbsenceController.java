@@ -58,7 +58,7 @@ public class AdminAbsenceController {
         Instant start = input.startsAt().toInstant();
         Instant end = input.endsAt().toInstant();
         if (!start.isBefore(end) || end.isAfter(start.plus(366, ChronoUnit.DAYS))) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Neispravan raspon odsutnosti");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.neispravan_raspon_odsutnosti");
         }
 
         Boolean active = jdbc.query(
@@ -67,7 +67,7 @@ public class AdminAbsenceController {
             input.employeeId()
         );
         if (!Boolean.TRUE.equals(active)) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Aktivan djelatnik nije pronađen");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.aktivan_djelatnik_nije_pronaden");
         }
 
         Integer conflicts = jdbc.queryForObject(
@@ -77,7 +77,7 @@ public class AdminAbsenceController {
         );
         if (conflicts != null && conflicts > 0) {
             throw new BookingException(HttpStatus.CONFLICT,
-                "Prvo otkažite postojeće rezervacije u tom razdoblju");
+                "error.prvo_otkazite_postojece_rezervacije_u_tom_razdoblju");
         }
 
         String reason = input.reason() == null || input.reason().isBlank()
@@ -93,7 +93,7 @@ public class AdminAbsenceController {
     @DeleteMapping("/{id}")
     public void delete(@PathVariable @Positive long id) {
         if (jdbc.update("DELETE FROM employee_absences WHERE id = ?", id) == 0) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Odsutnost nije pronađena");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.odsutnost_nije_pronadena");
         }
     }
 

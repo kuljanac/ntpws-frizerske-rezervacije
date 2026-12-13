@@ -1,17 +1,36 @@
 openapi: 3.0.3
 info:
   title: Rezervacije frizerskih usluga
-  version: 0.3.0
+  version: 0.5.0
   description: >
-    Samostalni projekt TVZ. Ovo je ugovor za implementirani backend;
-    Ukljucuje javne rezervacije, administraciju i odsutnosti.
+    REST ugovor za javne rezervacije, sigurno upravljanje terminima,
+    administraciju, korisničke račune, CMS vijesti i stanje sinkronizacije kalendara.
+    Preglednik se prijavljuje sesijskim kolačićem (JSESSIONID) i uz svaki POST, PUT i DELETE
+    šalje zaglavlje X-XSRF-TOKEN s vrijednošću kolačića XSRF-TOKEN. API klijenti (curl, Postman)
+    mogu umjesto toga koristiti HTTP Basic; tada CSRF token nije potreban.
+    Sve pogreške imaju oblik ApiError.
 servers:
   - url: http://localhost:8080
 tags:
   - name: Public
   - name: Authentication
   - name: Administration
+  - name: Booking management
+  - name: News
+  - name: CMS
 paths:
+  /api/site-text:
+    get:
+      summary: Dohvat tekstova sučelja
+      responses:
+        '200':
+          description: Tekstovi sučelja po ključu
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
   /api/services:
     get:
       tags: [Public]
@@ -79,7 +98,7 @@ paths:
             schema: { $ref: '#/components/schemas/BookingRequest' }
       responses:
         '201':
-          description: Rezervacija potvrđena
+          description: Rezervacija potvrđena. Odgovor jednokratno otkriva privatni token.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/BookingResponse' }
@@ -107,7 +126,7 @@ paths:
     get:
       tags: [Authentication]
       summary: Prijavljeni korisnik
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Podaci prijavljenog računa
@@ -115,11 +134,172 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Account' }
         '401': { description: Potrebna prijava }
+    put:
+      tags: [Authentication]
+      summary: Promjena prikaznog imena vlastitog računa
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 80 }
+            example: { displayName: Ana Urednica }
+      responses:
+        '200':
+          description: Ažurirani profil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+              example: { id: 8, role: EDITOR, email: ana@example.test, displayName: Ana Urednica }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/auth/csrf:
+    get:
+      tags: [Authentication]
+      summary: Postavljanje kolačića XSRF-TOKEN prije prvog zahtjeva koji mijenja podatke
+      responses:
+        '204': { description: Kolačić XSRF-TOKEN je postavljen }
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Prijava i izrada sesije
+      description: >
+        Nakon uspješne prijave poslužitelj mijenja identifikator sesije i obnavlja CSRF token.
+        Neaktivan račun dobiva 403, a pogrešan e-mail i pogrešna lozinka isti odgovor 401.
+      security: [{ csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { email: urednik@salon.local, password: lozinka-od-12-znakova }
+      responses:
+        '200':
+          description: Prijava uspješna; odgovor postavlja kolačić JSESSIONID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Odjava i poništavanje sesije
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      responses:
+        '204': { description: 'Sesija je poništena, kolačići su obrisani' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/auth/password:
+    put:
+      tags: [Authentication]
+      summary: Promjena vlastite lozinke
+      description: >
+        Trenutna sesija dobiva novi identifikator i ostaje prijavljena.
+        Sve ostale sesije istog računa prestaju vrijediti.
+      security: [{ sessionCookie: [], csrfHeader: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+      responses:
+        '204': { description: Lozinka promijenjena }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/users:
+    get:
+      tags: [Administration]
+      summary: Pregled i pretraživanje korisničkih računa (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      parameters:
+        - in: query
+          name: q
+          description: Dio e-maila ili prikaznog imena
+          schema: { type: string, maxLength: 120 }
+        - in: query
+          name: role
+          schema: { $ref: '#/components/schemas/Role' }
+        - in: query
+          name: active
+          schema: { type: boolean }
+        - { $ref: '#/components/parameters/NewsPageNumber' }
+      responses:
+        '200':
+          description: Stranica s najviše 20 računa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/admin/users/{id}/role:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Administration]
+      summary: Promjena uloge korisnika (ADMIN, ne za vlastiti račun)
+      description: Nova uloga vrijedi odmah, i za već otvorenu sesiju tog korisnika.
+      security: [{ sessionCookie: [], csrfHeader: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+            example: { role: EDITOR }
+      responses:
+        '200':
+          description: Ažurirani račun
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/users/{id}/active:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Administration]
+      summary: Aktivacija ili deaktivacija računa (ADMIN, ne za vlastiti račun)
+      description: Deaktivacija odmah prekida sve otvorene sesije korisnika.
+      security: [{ sessionCookie: [], csrfHeader: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+            example: { active: false }
+      responses:
+        '200':
+          description: Ažurirani račun
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/admin/services:
     get:
       tags: [Administration]
       summary: Cijeli katalog usluga za admin editor
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Sve usluge, ukljucujuci neaktivne
@@ -131,7 +311,7 @@ paths:
     post:
       tags: [Administration]
       summary: Unos usluge (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -151,7 +331,7 @@ paths:
     put:
       tags: [Administration]
       summary: Promjena usluge (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -163,7 +343,7 @@ paths:
     delete:
       tags: [Administration]
       summary: Deaktivacija usluge (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Usluga deaktivirana }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -171,7 +351,7 @@ paths:
     get:
       tags: [Administration]
       summary: Svi djelatnici ukljucujuci neaktivne
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Djelatnici
@@ -183,7 +363,7 @@ paths:
     post:
       tags: [Administration]
       summary: Unos djelatnika (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -201,7 +381,7 @@ paths:
     put:
       tags: [Administration]
       summary: Promjena imena djelatnika (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -212,7 +392,7 @@ paths:
     delete:
       tags: [Administration]
       summary: Deaktivacija djelatnika (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Djelatnik deaktiviran }
   /api/admin/employees/{employeeId}/services/{serviceId}:
@@ -222,13 +402,13 @@ paths:
     post:
       tags: [Administration]
       summary: Dodavanje usluge djelatniku
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Usluga dodijeljena ili je već dodijeljena }
     delete:
       tags: [Administration]
       summary: Uklanjanje dodjele usluge
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Dodjela uklonjena }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -239,7 +419,7 @@ paths:
     put:
       tags: [Administration]
       summary: Radno vrijeme za ISO dan
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -250,14 +430,14 @@ paths:
     delete:
       tags: [Administration]
       summary: Uklanjanje radnog vremena za dan
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Radno vrijeme uklonjeno }
   /api/admin/bookings:
     get:
       tags: [Administration]
       summary: Zadnjih 100 rezervacija (ADMIN, osobni podaci)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Rezervacije
@@ -272,7 +452,7 @@ paths:
     put:
       tags: [Administration]
       summary: Otkazivanje aktivne rezervacije (ADMIN)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Rezervacija otkazana }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -280,7 +460,7 @@ paths:
     get:
       tags: [Administration]
       summary: Sve dodjele djelatnika uslugama
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Dodjele
@@ -293,7 +473,7 @@ paths:
     get:
       tags: [Administration]
       summary: Tjedni rasporedi svih djelatnika
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200':
           description: Radna vremena
@@ -306,7 +486,7 @@ paths:
     get:
       tags: [Administration]
       summary: Pregled odsutnosti
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       parameters:
         - in: query
           name: employeeId
@@ -323,7 +503,7 @@ paths:
     post:
       tags: [Administration]
       summary: Unos odsutnosti (bez konflikta s aktivnim rezervacijama)
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       requestBody:
         required: true
         content:
@@ -344,23 +524,430 @@ paths:
     delete:
       tags: [Administration]
       summary: Brisanje odsutnosti
-      security: [{ basicAuth: [] }]
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
       responses:
         '200': { description: Odsutnost obrisana }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/bookings/manage:
+    post:
+      tags: [Booking management]
+      summary: Pregled rezervacije privatnim tokenom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManageToken' }
+      responses:
+        '200':
+          description: Podaci rezervacije bez kontakta klijenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/ManageGone' }
+  /api/bookings/manage/availability:
+    post:
+      tags: [Booking management]
+      summary: Slobodni termini za promjenu vlastite rezervacije
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManageAvailability' }
+      responses:
+        '200':
+          description: Slobodni intervali uz izuzeće sadašnjeg termina
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Slot' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/ManageGone' }
+  /api/bookings/manage/reschedule:
+    post:
+      tags: [Booking management]
+      summary: Promjena početka rezervacije uz provjeru rasporeda
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManageReschedule' }
+      responses:
+        '200':
+          description: Novi termin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManagedBooking' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { $ref: '#/components/responses/ManageGone' }
+  /api/bookings/manage/cancel:
+    post:
+      tags: [Booking management]
+      summary: Otkazivanje rezervacije i opoziv poveznice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ManageToken' }
+      responses:
+        '204': { description: Rezervacija otkazana }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/ManageGone' }
+  /api/news:
+    get:
+      tags: [News]
+      summary: Pretraživanje i filtriranje objavljenih vijesti
+      parameters:
+        - { $ref: '#/components/parameters/NewsQuery' }
+        - { $ref: '#/components/parameters/NewsCategoryId' }
+        - { $ref: '#/components/parameters/NewsPageNumber' }
+        - in: query
+          name: size
+          description: Broj vijesti po stranici (početna stranica koristi 3)
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Objavljene vijesti
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/news/categories:
+    get:
+      tags: [News]
+      summary: Kategorije objavljenih vijesti
+      responses:
+        '200':
+          description: Kategorije
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NewsCategory' }
+  /api/news/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [News]
+      summary: Čitanje objavljene vijesti
+      responses:
+        '200':
+          description: Objavljena vijest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/news/{id}/image:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [News]
+      summary: Slika objavljene vijesti
+      responses:
+        '200': { $ref: '#/components/responses/NewsImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/cms/categories:
+    get:
+      tags: [CMS]
+      summary: Sve kategorije za urednika ili administratora
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '200':
+          description: Kategorije
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/NewsCategory' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+    post:
+      tags: [CMS]
+      summary: Dodavanje kategorije (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsCategoryInput' }
+      responses:
+        '201':
+          description: Kreirana kategorija
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/cms/categories/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [CMS]
+      summary: Promjena naziva kategorije (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsCategoryInput' }
+      responses:
+        '204': { description: Kategorija ažurirana }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [CMS]
+      summary: Brisanje kategorije bez povezanih vijesti (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '204': { description: Kategorija obrisana }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/cms/articles:
+    get:
+      tags: [CMS]
+      summary: Pretraživanje i filtriranje nacrta i objavljenih vijesti
+      description: Administrator vidi sve vijesti, urednik vidi vlastite.
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/NewsQuery' }
+        - { $ref: '#/components/parameters/NewsCategoryId' }
+        - { $ref: '#/components/parameters/NewsPageNumber' }
+        - { $ref: '#/components/parameters/NewsPublication' }
+      responses:
+        '200':
+          description: Vijesti za uređivanje
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+    post:
+      tags: [CMS]
+      summary: Spremanje nove vijesti kao nacrta
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsArticleInput' }
+      responses:
+        '201':
+          description: Kreiran nacrt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/cms/articles/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [CMS]
+      summary: Čitanje vijesti za uređivanje
+      description: Uredniku je dostupan samo vlastiti zapis.
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '200':
+          description: Vijest
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewsArticle' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [CMS]
+      summary: Promjena sadržaja i kategorije vijesti
+      description: Uredniku je dostupan samo vlastiti zapis.
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsArticleInput' }
+      responses:
+        '204': { description: Vijest ažurirana }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [CMS]
+      summary: Brisanje vijesti (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '204': { description: Vijest obrisana }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/cms/articles/{id}/publication:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    put:
+      tags: [CMS]
+      summary: Objava vijesti ili vraćanje u nacrt (ADMIN)
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewsPublicationInput' }
+      responses:
+        '204': { description: Status spremljen }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/cms/articles/{id}/image:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      tags: [CMS]
+      summary: Pregled slike vijesti u CMS-u
+      description: Administrator vidi sve slike, urednik slike svojih vijesti. Uključuje nacrte.
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/NewsImage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [CMS]
+      summary: Prijenos ili zamjena slike vlastite vijesti, odnosno bilo koje za administratora
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, altText]
+              properties:
+                file: { type: string, format: binary, description: JPEG ili PNG do 2 MB i 8 megapiksela }
+                altText: { type: string, minLength: 1, maxLength: 160, example: Unutrašnjost salona }
+      responses:
+        '204': { description: Slika spremljena }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: Slika ili zahtjev su preveliki }
+        '415': { description: Slika nije valjani JPEG ili PNG }
+    delete:
+      tags: [CMS]
+      summary: Uklanjanje slike vlastite vijesti, odnosno bilo koje za administratora
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '204': { description: Slika uklonjena }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { $ref: '#/components/responses/ForbiddenCms' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/admin/calendar/status:
+    get:
+      tags: [Administration]
+      summary: Stanje sinkronizacije s Google Calendarom
+      security: [{ sessionCookie: [] }, { basicAuth: [] }]
+      responses:
+        '200':
+          description: Stanje reda za sinkronizaciju
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarStatus' }
+        '401': { $ref: '#/components/responses/AuthRequired' }
+        '403': { description: Potrebna uloga ADMIN }
 components:
   securitySchemes:
     basicAuth:
       type: http
       scheme: basic
-      description: Za lokalni demo; preko javne mreže isključivo HTTPS.
+      description: Za API klijente (curl, Postman); preko javne mreže isključivo HTTPS.
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+      description: HttpOnly sesijski kolačić koji postavlja POST /api/auth/login.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Vrijednost kolačića XSRF-TOKEN; obavezna uz sesijski kolačić za POST, PUT i DELETE.
   parameters:
     Id:
       in: path
       name: id
       required: true
       schema: { type: integer, format: int64, minimum: 1 }
+    NewsQuery:
+      in: query
+      name: q
+      schema: { type: string, maxLength: 120 }
+    NewsCategoryId:
+      in: query
+      name: categoryId
+      schema: { type: integer, format: int64, minimum: 1 }
+    NewsPageNumber:
+      in: query
+      name: page
+      description: Broj stranice od nule. Stranica sadrži do 20 vijesti.
+      schema: { type: integer, minimum: 0, default: 0 }
+    NewsPublication:
+      in: query
+      name: published
+      description: Filtriraj po statusu objave. Izostavi parametar za oba statusa.
+      schema: { type: boolean }
   responses:
+    AuthRequired:
+      description: Potrebna prijava, ili su e-mail i lozinka pogrešni
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { status: 401, message: Prijavite se za nastavak., timestamp: '2026-12-13T12:00:00Z' }
+    Forbidden:
+      description: Nedostaje ovlast, CSRF token nije valjan ili je račun deaktiviran
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { status: 403, message: Nemate ovlasti za ovu radnju., timestamp: '2026-12-13T12:00:00Z' }
+    ForbiddenCms:
+      description: Uloga nema dopuštenje za ovu radnju CMS-a
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NewsImage:
+      description: JPEG ili PNG slika. Odgovor se ne predmemorira.
+      content:
+        image/jpeg:
+          schema: { type: string, format: binary }
+        image/png:
+          schema: { type: string, format: binary }
+    ManageGone:
+      description: Poveznica je istekla ili rezervacija više nije aktivna
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
     BadRequest:
       description: Neispravan zahtjev
       content:
@@ -451,6 +1038,7 @@ components:
         startsAt: { type: string, format: date-time }
     BookingResponse:
       type: object
+      required: [id, employeeId, serviceId, startsAt, endsAt, status, manageToken, manageTokenExpiresAt]
       properties:
         id: { type: integer, format: int64 }
         employeeId: { type: integer, format: int64 }
@@ -458,6 +1046,140 @@ components:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         status: { type: string, example: CONFIRMED }
+        manageToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: Privatni token vraćen samo pri kreiranju rezervacije }
+        manageTokenExpiresAt: { type: string, format: date-time, description: Najviše sedam dana od kreiranja i najkasnije početak termina }
+    ManageToken:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true }
+    ManageAvailability:
+      allOf:
+        - { $ref: '#/components/schemas/ManageToken' }
+        - type: object
+          required: [date]
+          properties:
+            date: { type: string, format: date }
+    ManageReschedule:
+      allOf:
+        - { $ref: '#/components/schemas/ManageToken' }
+        - type: object
+          required: [startsAt]
+          properties:
+            startsAt: { type: string, format: date-time }
+    ManagedBooking:
+      type: object
+      required: [id, employeeId, serviceId, employeeName, serviceName, startsAt, endsAt, status, expiresAt]
+      properties:
+        id: { type: integer, format: int64 }
+        employeeId: { type: integer, format: int64 }
+        serviceId: { type: integer, format: int64 }
+        employeeName: { type: string }
+        serviceName: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [PENDING, CONFIRMED] }
+        expiresAt: { type: string, format: date-time }
+    NewsCategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+    NewsCategory:
+      allOf:
+        - { $ref: '#/components/schemas/NewsCategoryInput' }
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    NewsArticleInput:
+      type: object
+      required: [title, summary, body, categoryId]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160 }
+        summary: { type: string, minLength: 1, maxLength: 400 }
+        body: { type: string, minLength: 1, maxLength: 20000, description: Običan tekst }
+        bodyHtml: { type: string, maxLength: 20000, nullable: true, description: Opcionalan HTML koji poslužitelj sanitizira }
+        categoryId: { type: integer, format: int64, minimum: 1 }
+    NewsPublicationInput:
+      type: object
+      required: [published]
+      properties:
+        published: { type: boolean }
+    NewsCard:
+      type: object
+      required: [id, title, summary, category, author, createdAt, updatedAt, publishedAt, hasImage]
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        summary: { type: string }
+        category: { $ref: '#/components/schemas/NewsCategory' }
+        author: { type: string, example: Ana Urednica }
+        createdAt: { type: string, format: date-time }
+        hasImage: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+    NewsArticle:
+      allOf:
+        - { $ref: '#/components/schemas/NewsCard' }
+        - type: object
+          required: [body]
+          properties:
+            body: { type: string }
+            bodyHtml: { type: string, nullable: true, example: '<p>Dobro došli u <strong>Atelje</strong>.</p>' }
+            imageAlt: { type: string, nullable: true }
+    NewsPage:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/NewsCard' }
+        hasMore: { type: boolean }
+    CalendarStatus:
+      type: object
+      required: [enabled, pending, retrying]
+      properties:
+        enabled: { type: boolean }
+        pending: { type: integer, format: int64 }
+        retrying: { type: integer, format: int64 }
+        lastSuccessAt: { type: string, format: date-time, nullable: true, description: Vrijeme zadnjeg uspješnog odgovora Googlea }
+        lastError: { type: string, nullable: true, example: HTTP 503 }
+        lastErrorAt: { type: string, format: date-time, nullable: true }
+    Role:
+      type: string
+      enum: [CUSTOMER, EMPLOYEE, EDITOR, ADMIN]
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, maxLength: 254 }
+        password: { type: string, maxLength: 200, writeOnly: true }
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, writeOnly: true }
+        newPassword: { type: string, minLength: 12, maxLength: 72, writeOnly: true, description: Najviše 72 bajta u UTF-8 }
+    User:
+      type: object
+      required: [id, email, role, active, createdAt, updatedAt]
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        displayName: { type: string, nullable: true }
+        role: { $ref: '#/components/schemas/Role' }
+        active: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    UserPage:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        hasMore: { type: boolean }
     RegisterRequest:
       type: object
       required: [email, password]
@@ -470,6 +1192,7 @@ components:
         id: { type: integer, format: int64 }
         email: { type: string, format: email }
         role: { type: string, enum: [CUSTOMER, EMPLOYEE, EDITOR, ADMIN] }
+        displayName: { type: string, nullable: true, maxLength: 80 }
     ServiceInput:
       type: object
       required: [name, durationMinutes, priceEur]
@@ -504,3 +1227,6 @@ components:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         status: { type: string }
+        calendarSyncedAt: { type: string, format: date-time, nullable: true }
+        calendarEventLink: { type: string, nullable: true, description: htmlLink iz odgovora Google Calendara (samo https) }
+        calendarPending: { type: boolean }

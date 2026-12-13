@@ -8,5 +8,12 @@ public record BookingResponse(
         Long serviceId,
         Instant startsAt,
         Instant endsAt,
-        String status
-) {}
+        String status,
+        String manageToken,
+        Instant manageTokenExpiresAt
+) {
+    public BookingResponse(Long id, Long employeeId, Long serviceId,
+                           Instant startsAt, Instant endsAt, String status) {
+        this(id, employeeId, serviceId, startsAt, endsAt, status, null, null);
+    }
+}

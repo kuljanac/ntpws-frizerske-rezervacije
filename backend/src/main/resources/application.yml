@@ -1,4 +1,8 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/salon}
     username: ${DB_USERNAME:salon}
@@ -8,6 +12,22 @@ spring:
 server:
   error:
     include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: 60m
+      cookie:
+        http-only: true
+        same-site: lax
+        # Na javnoj HTTPS instalaciji postaviti SALON_COOKIE_SECURE=true.
+        secure: ${SALON_COOKIE_SECURE:false}
 salon:
+  frontend-origin: ${SALON_FRONTEND_ORIGIN:http://localhost:5173}
   time-zone: Europe/Zagreb
   slot-interval-minutes: 15
+  google-calendar:
+    enabled: ${GOOGLE_CALENDAR_ENABLED:false}
+    calendar-id: ${GOOGLE_CALENDAR_ID:}
+    client-id: ${GOOGLE_CALENDAR_CLIENT_ID:}
+    client-secret: ${GOOGLE_CALENDAR_CLIENT_SECRET:}
+    refresh-token: ${GOOGLE_CALENDAR_REFRESH_TOKEN:}

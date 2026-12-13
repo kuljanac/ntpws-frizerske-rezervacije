@@ -39,3 +39,16 @@ Kod rezervacije potrebno je u transakciji zaključati djelatnika, provjeriti pre
 3. Izgraditi minimalni tok rezervacije s kontrolom konkurentnosti.
 4. Izgraditi UI, CMS i integraciju vanjskog servisa.
 5. Dovršiti testove, dokumentaciju i demonstraciju.
+
+## Završna faza (prosinac 2026.)
+
+- [x] Sesijska prijava s promjenom identifikatora sesije, odjava na poslužitelju i CSRF zaštita
+- [x] Promjena vlastite lozinke; ostale sesije se odjavljuju
+- [x] Administracija korisnika: pretraga, promjena uloge, aktivacija i deaktivacija s prekidom otvorenih sesija
+- [x] Poruke pogrešaka uz polja obrazaca; jedinstveni JSON za 401, 403, 404, 405, 415 i 500
+- [x] Izdvojene vijesti na početnoj, sličice u popisu vijesti, parametar `size`
+- [x] Google Calendar: spremanje `htmlLink`, vrijeme zadnje uspješne sinkronizacije i zadnja pogreška; provjereno sa stvarnim kalendarom
+- [x] Demo računi urednika i korisnika, prošireni demo podaci, naredbe `demo`, `kalendar` i `scenariji`
+- [x] Testovi: `AccountIntegrationTest`, 32 obavezna scenarija, snimke zaslona, [pregled testova](TESTING.md)
+- [ ] Seminarski rad (svaki student zasebno) i prezentacija
+- [ ] Predati pristupne podatke testnih računa kroz LMS

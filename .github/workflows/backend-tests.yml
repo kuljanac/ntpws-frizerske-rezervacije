@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'backend/**'
+      - 'frontend/**'
+      - 'docs/openapi.yaml'
       - '.github/workflows/backend-tests.yml'
   pull_request:
     paths:
       - 'backend/**'
+      - 'frontend/**'
+      - 'docs/openapi.yaml'
       - '.github/workflows/backend-tests.yml'
 
 jobs:
@@ -30,11 +34,46 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y postgresql
           sudo service postgresql start
-          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER salon WITH PASSWORD 'ci-test-only-password'"
+          db_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$db_password"
+          echo "DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE USER salon WITH PASSWORD '$db_password'"
           sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE salon OWNER salon"
       - name: Run MVC, security and PostgreSQL integration tests
         env:
           DB_URL: jdbc:postgresql://localhost:5432/salon
           DB_USERNAME: salon
-          DB_PASSWORD: ci-test-only-password
         run: mvn -B test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Validate API and build React
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run check:api
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Run browser tests against Spring Boot and PostgreSQL
+        working-directory: .
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/salon_e2e
+          DB_USERNAME: salon
+          SALON_ADMIN_EMAIL: e2e-admin@example.test
+        run: |
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE salon_e2e OWNER salon"
+          export SALON_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$SALON_ADMIN_PASSWORD"
+          mvn -B -f backend/pom.xml -DskipTests package
+          java -jar backend/target/salon-booking-0.1.0-SNAPSHOT.jar > /tmp/salon-e2e.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+          if ! curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8080/api/services >/dev/null; then
+            cat /tmp/salon-e2e.log
+            exit 1
+          fi
+          cd frontend
+          npm run test:e2e
