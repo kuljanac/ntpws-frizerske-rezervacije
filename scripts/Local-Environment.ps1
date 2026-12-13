@@ -31,7 +31,16 @@ function Get-LocalSettings {
     if (!(Test-Path -LiteralPath $script:SettingsFile)) {
         throw 'Postavke nisu pripremljene. Pokrenite scripts/Setup-Local.ps1.'
     }
-    Import-Clixml -LiteralPath $script:SettingsFile
+    $settings = Import-Clixml -LiteralPath $script:SettingsFile
+    # Starije instalacije imaju samo administratora; demo urednik i korisnik dodaju se jednom.
+    if (-not $settings.PSObject.Properties['EditorEmail']) {
+        $settings | Add-Member -NotePropertyName EditorEmail -NotePropertyValue 'urednik@salon.local'
+        $settings | Add-Member -NotePropertyName EditorPassword -NotePropertyValue (New-LocalPassword)
+        $settings | Add-Member -NotePropertyName UserEmail -NotePropertyValue 'korisnik@salon.local'
+        $settings | Add-Member -NotePropertyName UserPassword -NotePropertyValue (New-LocalPassword)
+        $settings | Export-Clixml -LiteralPath $script:SettingsFile
+    }
+    $settings
 }
 
 function Get-PlainPassword([securestring] $Password) {
@@ -47,13 +56,16 @@ function New-LocalPassword {
 }
 
 function Start-LocalPostgres {
-    & (Join-Path $script:PgBin 'pg_ctl.exe') -D $script:Cluster status *> $null
+    $ready = Join-Path $script:PgBin 'pg_isready.exe'
+    $port = (Get-LocalSettings).DatabasePort
+    & $ready -q -h 127.0.0.1 -p $port
     if ($LASTEXITCODE -eq 0) { return }
     $arguments = @('-D', ('"' + $script:Cluster + '"'), '-l',
         ('"' + (Join-Path $script:LogRoot 'postgresql.log') + '"'), '-w', 'start')
     $control = Start-Process -FilePath (Join-Path $script:PgBin 'pg_ctl.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $script:LogRoot 'postgresql-start.log') -RedirectStandardError (Join-Path $script:LogRoot 'postgresql-start.err')
     $control.WaitForExit()
-    if ($control.ExitCode -ne 0) { throw 'PostgreSQL nije pokrenut. Provjerite logs/postgresql.log.' }
+    & $ready -q -h 127.0.0.1 -p $port
+    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL nije pokrenut. Provjerite logs/postgresql.log.' }
 }
 
 function Invoke-LocalSql {
@@ -83,6 +95,19 @@ function Set-BackendEnvironment([string] $Database = 'salon') {
     $env:DB_PASSWORD = Get-PlainPassword $settings.DatabasePassword
     $env:SALON_ADMIN_EMAIL = $settings.AdminEmail
     $env:SALON_ADMIN_PASSWORD = Get-PlainPassword $settings.AdminPassword
+    $env:SALON_EDITOR_EMAIL = $settings.EditorEmail
+    $env:SALON_EDITOR_PASSWORD = Get-PlainPassword $settings.EditorPassword
+    $env:SALON_USER_EMAIL = $settings.UserEmail
+    $env:SALON_USER_PASSWORD = Get-PlainPassword $settings.UserPassword
+    if ($settings.PSObject.Properties['GoogleRefreshToken']) {
+        $env:GOOGLE_CALENDAR_ENABLED = 'true'
+        $env:GOOGLE_CALENDAR_ID = $settings.GoogleCalendarId
+        $env:GOOGLE_CALENDAR_CLIENT_ID = $settings.GoogleClientId
+        $env:GOOGLE_CALENDAR_CLIENT_SECRET = Get-PlainPassword $settings.GoogleClientSecret
+        $env:GOOGLE_CALENDAR_REFRESH_TOKEN = Get-PlainPassword $settings.GoogleRefreshToken
+    } else {
+        $env:GOOGLE_CALENDAR_ENABLED = 'false'
+    }
     $env:SERVER_ADDRESS = '127.0.0.1'
     $env:SERVER_PORT = [string]$settings.BackendPort
     $env:SALON_FRONTEND_ORIGIN = 'http://localhost:' + $settings.FrontendPort

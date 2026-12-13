@@ -57,5 +57,9 @@ try {
 } finally {
     $env:DB_PASSWORD = $null
     $env:SALON_ADMIN_PASSWORD = $null
+    $env:SALON_EDITOR_PASSWORD = $null
+    $env:SALON_USER_PASSWORD = $null
+    $env:GOOGLE_CALENDAR_CLIENT_SECRET = $null
+    $env:GOOGLE_CALENDAR_REFRESH_TOKEN = $null
 }
 Write-Host 'Baze salon i salon_test su pripremljene. Pokrenite scripts/Start-Local.ps1.'

@@ -33,6 +33,10 @@ try {
 } finally {
     $env:DB_PASSWORD = $null
     $env:SALON_ADMIN_PASSWORD = $null
+    $env:SALON_EDITOR_PASSWORD = $null
+    $env:SALON_USER_PASSWORD = $null
+    $env:GOOGLE_CALENDAR_CLIENT_SECRET = $null
+    $env:GOOGLE_CALENDAR_REFRESH_TOKEN = $null
 }
 Wait-LocalHttp ('http://127.0.0.1:' + $settings.BackendPort + '/api/services')
 
@@ -46,4 +50,4 @@ $url = 'http://localhost:' + $settings.FrontendPort
 Wait-LocalHttp ($url + '/api/services')
 Write-Host "Stranica radi na $url"
 Write-Host "Prijava administratora: $($settings.AdminEmail)"
-Write-Host 'Za kopiranje lozinke pokrenite scripts/Show-LocalAccess.ps1 -CopyPassword.'
+Write-Host 'Demo racuni (admin, urednik, korisnik) i lozinke: .\salon.cmd prijava'

@@ -17,8 +17,11 @@ if /I "%SALON_ACTION%"=="testovi" set "SALON_SCRIPT=Test-Backend.ps1"
 if /I "%SALON_ACTION%"=="baza" set "SALON_SCRIPT=Connect-Database.ps1"
 if /I "%SALON_ACTION%"=="prijava" set "SALON_SCRIPT=Show-LocalAccess.ps1"
 if /I "%SALON_ACTION%"=="prijava" set "SALON_ARGUMENT=-CopyPassword"
+if /I "%SALON_ACTION%"=="demo" set "SALON_SCRIPT=Import-DemoData.ps1"
+if /I "%SALON_ACTION%"=="kalendar" set "SALON_SCRIPT=Set-GoogleCalendar.ps1"
+if /I "%SALON_ACTION%"=="scenariji" set "SALON_SCRIPT=Test-Scenarios.ps1"
 if not defined SALON_SCRIPT (
-    echo Naredbe: pokreni, zaustavi, pripremi, provjeri, testovi, baza, prijava
+    echo Naredbe: pokreni, zaustavi, pripremi, provjeri, testovi, baza, prijava, demo, kalendar, scenariji
     exit /b 1
 )
 "%SALON_SHELL%" -NoLogo -NoProfile -File "%~dp0scripts\%SALON_SCRIPT%" %SALON_ARGUMENT%
