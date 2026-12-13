@@ -56,6 +56,10 @@ class NewsService {
     }
 
     Page articles(String query, Long categoryId, int page, Boolean published, String owner) {
+        return articles(query, categoryId, page, PAGE_SIZE, published, owner);
+    }
+
+    Page articles(String query, Long categoryId, int page, int size, Boolean published, String owner) {
         String sql = "SELECT " + CARD_COLUMNS + FROM_ARTICLES + """
             WHERE (CAST(:category AS bigint) IS NULL OR a.category_id = :category)
               AND (CAST(:published AS boolean) IS NULL OR (a.published_at IS NOT NULL) = :published)
@@ -69,9 +73,9 @@ class NewsService {
         sql += " LIMIT :limit OFFSET :offset";
         var args = new MapSqlParameterSource("query", query.strip())
             .addValue("category", categoryId).addValue("published", published).addValue("owner", owner)
-            .addValue("limit", PAGE_SIZE + 1).addValue("offset", (long) page * PAGE_SIZE);
+            .addValue("limit", size + 1).addValue("offset", (long) page * size);
         List<Card> articles = jdbc.query(sql, args, (rs, row) -> card(rs));
-        return new Page(articles.subList(0, Math.min(PAGE_SIZE, articles.size())), articles.size() > PAGE_SIZE);
+        return new Page(articles.subList(0, Math.min(size, articles.size())), articles.size() > size);
     }
 
     Article article(long id, boolean publicOnly, String owner) {
@@ -88,7 +92,7 @@ class NewsService {
                 card.hasImage(), rs.getString("image_alt"));
         };
         return jdbc.query(sql, id(id).addValue("owner", owner), mapper).stream().findFirst()
-            .orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND, "Vijest nije pronađena"));
+            .orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND, "error.vijest_nije_pronadena"));
     }
 
     Created createCategory(String name) {
@@ -96,25 +100,25 @@ class NewsService {
             return new Created(jdbc.queryForObject("INSERT INTO news_categories (name) VALUES (:name) RETURNING id",
                 new MapSqlParameterSource("name", name.strip()), Long.class));
         } catch (DuplicateKeyException ex) {
-            throw new BookingException(HttpStatus.CONFLICT, "Kategorija s tim nazivom već postoji");
+            throw new BookingException(HttpStatus.CONFLICT, "error.kategorija_s_tim_nazivom_vec_postoji");
         }
     }
 
     void updateCategory(long id, String name) {
         try {
             requireUpdated(jdbc.update("UPDATE news_categories SET name = :name WHERE id = :id",
-                id(id).addValue("name", name.strip())), "Kategorija nije pronađena");
+                id(id).addValue("name", name.strip())), "error.kategorija_nije_pronadena");
         } catch (DuplicateKeyException ex) {
-            throw new BookingException(HttpStatus.CONFLICT, "Kategorija s tim nazivom već postoji");
+            throw new BookingException(HttpStatus.CONFLICT, "error.kategorija_s_tim_nazivom_vec_postoji");
         }
     }
 
     void deleteCategory(long id) {
         try {
             requireUpdated(jdbc.update("DELETE FROM news_categories WHERE id = :id", id(id)),
-                "Kategorija nije pronađena");
+                "error.kategorija_nije_pronadena");
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.CONFLICT, "Kategorija se koristi u vijestima");
+            throw new BookingException(HttpStatus.CONFLICT, "error.kategorija_se_koristi_u_vijestima");
         }
     }
 
@@ -126,7 +130,7 @@ class NewsService {
                 WHERE lower(email) = lower(:author) RETURNING id
                 """, fields(input).addValue("author", authorEmail), Long.class));
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Kategorija nije pronađena");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.kategorija_nije_pronadena");
         }
     }
 
@@ -136,9 +140,9 @@ class NewsService {
                 UPDATE news_articles a SET category_id = :category, title = :title, summary = :summary,
                     body = :body, body_html = :html, updated_at = now()
                 WHERE a.id = :id
-                """ + OWNED, fields(input).addValue("id", id).addValue("owner", owner)), "Vijest nije pronađena");
+                """ + OWNED, fields(input).addValue("id", id).addValue("owner", owner)), "error.vijest_nije_pronadena");
         } catch (DataIntegrityViolationException ex) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Kategorija nije pronađena");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.kategorija_nije_pronadena");
         }
     }
 
@@ -148,11 +152,11 @@ class NewsService {
             SET published_at = CASE WHEN :published THEN COALESCE(published_at, now()) ELSE NULL END,
                 updated_at = CASE WHEN :published <> (published_at IS NOT NULL) THEN now() ELSE updated_at END
             WHERE id = :id
-            """, id(id).addValue("published", published)), "Vijest nije pronađena");
+            """, id(id).addValue("published", published)), "error.vijest_nije_pronadena");
     }
 
     void deleteArticle(long id) {
-        requireUpdated(jdbc.update("DELETE FROM news_articles WHERE id = :id", id(id)), "Vijest nije pronađena");
+        requireUpdated(jdbc.update("DELETE FROM news_articles WHERE id = :id", id(id)), "error.vijest_nije_pronadena");
     }
 
     NewsImage image(long id, boolean publicOnly, String owner) {
@@ -165,7 +169,7 @@ class NewsService {
         }
         return jdbc.query(sql, id(id).addValue("owner", owner),
             (rs, row) -> new NewsImage(rs.getString(1), rs.getBytes(2), rs.getString(3)))
-            .stream().findFirst().orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND, "Slika nije pronađena"));
+            .stream().findFirst().orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND, "error.slika_nije_pronadena"));
     }
 
     @Transactional
@@ -187,7 +191,7 @@ class NewsService {
 
     private void touchArticle(long id, String owner) {
         requireUpdated(jdbc.update("UPDATE news_articles a SET updated_at = now() WHERE a.id = :id " + OWNED,
-            id(id).addValue("owner", owner)), "Vijest nije pronađena");
+            id(id).addValue("owner", owner)), "error.vijest_nije_pronadena");
     }
 
     private static MapSqlParameterSource id(long id) {
@@ -198,7 +202,7 @@ class NewsService {
         String html = input.bodyHtml() == null ? null : Jsoup.clean(input.bodyHtml(), ARTICLE_TAGS);
         String text = html == null ? input.body().strip() : Jsoup.parseBodyFragment(html).body().text().strip();
         if (text.isBlank() || text.length() > 20000 || (html != null && html.length() > 20000)) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Tekst vijesti mora imati od 1 do 20 000 znakova");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.tekst_vijesti_mora_imati_od_1_do_20_000_znakova");
         }
         return new MapSqlParameterSource("category", input.categoryId())
             .addValue("title", input.title().strip()).addValue("summary", input.summary().strip())
@@ -214,9 +218,9 @@ class NewsService {
             published == null ? null : published.toInstant(), rs.getBoolean("has_image"));
     }
 
-    private static void requireUpdated(int rows, String message) {
+    private static void requireUpdated(int rows, String messageKey) {
         if (rows == 0) {
-            throw new BookingException(HttpStatus.NOT_FOUND, message);
+            throw new BookingException(HttpStatus.NOT_FOUND, messageKey);
         }
     }
 

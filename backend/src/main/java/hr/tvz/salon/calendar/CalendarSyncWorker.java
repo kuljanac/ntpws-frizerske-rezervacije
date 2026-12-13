@@ -41,8 +41,9 @@ class CalendarSyncWorker {
                     rs.getTimestamp("starts_at").toInstant(), rs.getTimestamp("ends_at").toInstant(),
                     rs.getBoolean("active")), job.id());
             String eventId = "salon" + event.key().toString().replace("-", "");
+            String link;
             try {
-                calendar.sync(job.id(), eventId, event.startsAt(), event.endsAt(), event.active());
+                link = calendar.sync(job.id(), eventId, event.startsAt(), event.endsAt(), event.active());
             } catch (RuntimeException ex) {
                 String error = ex instanceof RestClientResponseException http
                     ? "HTTP " + http.getStatusCode().value() : ex.getClass().getSimpleName();
@@ -50,11 +51,15 @@ class CalendarSyncWorker {
                 int attempts = Math.min(job.attempts() + 1, 16);
                 int delay = Math.min(300, 5 << Math.min(6, attempts - 1));
                 jdbc.update("""
-                    UPDATE google_calendar_queue SET attempts = ?, next_attempt_at = now() + ? * interval '1 second'
+                    UPDATE google_calendar_queue SET attempts = ?, next_attempt_at = now() + ? * interval '1 second',
+                        last_error = ?, last_attempt_at = now()
                     WHERE appointment_id = ?
-                    """, attempts, delay, job.id());
+                    """, attempts, delay, error, job.id());
                 return;
             }
+            // These columns are outside the sync trigger, so recording the result does not enqueue the booking again.
+            jdbc.update("UPDATE appointments SET calendar_synced_at = now(), calendar_event_link = ? WHERE id = ?",
+                link, job.id());
             jdbc.update("DELETE FROM google_calendar_queue WHERE appointment_id = ?", job.id());
         });
     }

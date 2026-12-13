@@ -39,14 +39,15 @@ class GoogleCalendarClient {
         }
     }
 
-    void sync(long bookingId, String eventId, Instant start, Instant end, boolean active) {
+    /** Returns the event's Google Calendar link, or null after the event was removed. */
+    String sync(long bookingId, String eventId, Instant start, Instant end, boolean active) {
         String token = bearer();
         try {
             if (active) {
-                upsert(bookingId, eventId, start, end, token);
-            } else {
-                remove(eventId, token);
+                return upsert(bookingId, eventId, start, end, token);
             }
+            remove(eventId, token);
+            return null;
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode() == HttpStatus.UNAUTHORIZED) {
                 refreshAt = Instant.MIN;
@@ -55,28 +56,31 @@ class GoogleCalendarClient {
         }
     }
 
-    private void upsert(long bookingId, String eventId, Instant start, Instant end, String token) {
+    private String upsert(long bookingId, String eventId, Instant start, Instant end, String token) {
         var event = Map.of("id", eventId, "summary", "Rezervacija #" + bookingId,
             "start", calendarTime(start), "end", calendarTime(end));
         try {
             EventResult result = http.put().uri(EVENTS + "/{eventId}", calendarId, eventId)
                 .headers(headers -> headers.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().body(EventResult.class);
-            requireEventId(result, eventId);
+            return link(result, eventId);
         } catch (RestClientResponseException ex) {
             if (!missing(ex)) {
                 throw ex;
             }
             EventResult result = http.post().uri(EVENTS, calendarId).headers(headers -> headers.setBearerAuth(token))
                 .contentType(MediaType.APPLICATION_JSON).body(event).retrieve().body(EventResult.class);
-            requireEventId(result, eventId);
+            return link(result, eventId);
         }
     }
 
-    private static void requireEventId(EventResult result, String expected) {
+    /** Validates the response and keeps only an https link, which the admin UI renders as an anchor. */
+    private static String link(EventResult result, String expected) {
         if (result == null || !expected.equals(result.id())) {
             throw new IllegalStateException("Google Calendar nije vratio očekivani ID događaja");
         }
+        String link = result.htmlLink();
+        return link != null && link.startsWith("https://") && link.length() <= 500 ? link : null;
     }
 
     private void remove(String eventId, String token) {
@@ -120,5 +124,5 @@ class GoogleCalendarClient {
 
     private record Token(@JsonProperty("access_token") String value,
                          @JsonProperty("expires_in") long lifetime) {}
-    private record EventResult(String id) {}
+    private record EventResult(String id, String htmlLink) {}
 }

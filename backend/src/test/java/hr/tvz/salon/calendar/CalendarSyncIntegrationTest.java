@@ -68,6 +68,9 @@ class CalendarSyncIntegrationTest {
         assertTrue(jdbc.queryForObject("SELECT next_attempt_at > now() FROM google_calendar_queue WHERE appointment_id = ?",
             Boolean.class, booking.id()));
         assertEquals("CONFIRMED", jdbc.queryForObject("SELECT status FROM appointments WHERE id = ?", String.class, booking.id()));
+        assertEquals("HTTP 503", jdbc.queryForObject("SELECT last_error FROM google_calendar_queue WHERE appointment_id = ?",
+            String.class, booking.id()));
+        assertNull(jdbc.queryForObject("SELECT calendar_synced_at FROM appointments WHERE id = ?", Timestamp.class, booking.id()));
 
         jdbc.update("UPDATE google_calendar_queue SET next_attempt_at = now() WHERE appointment_id = ?", booking.id());
         mock.reset();
@@ -84,10 +87,14 @@ class CalendarSyncIntegrationTest {
             .andExpect(jsonPath("$.start.timeZone").value("Europe/Zagreb"))
             .andExpect(jsonPath("$.attendees").doesNotExist())
             .andExpect(jsonPath("$.description").doesNotExist())
-            .andRespond(withSuccess("{\"id\":\"" + id + "\"}", MediaType.APPLICATION_JSON));
+            .andRespond(withSuccess("{\"id\":\"" + id + "\",\"htmlLink\":\"https://www.google.com/calendar/event?eid=demo\"}",
+                MediaType.APPLICATION_JSON));
         worker.runNext();
         mock.verify();
         assertEquals(0, queued(booking.id()));
+        assertNotNull(jdbc.queryForObject("SELECT calendar_synced_at FROM appointments WHERE id = ?", Timestamp.class, booking.id()));
+        assertEquals("https://www.google.com/calendar/event?eid=demo", jdbc.queryForObject(
+            "SELECT calendar_event_link FROM appointments WHERE id = ?", String.class, booking.id()));
 
         mock.reset();
         Instant moved = start.plusHours(1).toInstant();

@@ -3,6 +3,8 @@ package hr.tvz.salon.cms;
 import hr.tvz.salon.cms.NewsService.Article;
 import hr.tvz.salon.cms.NewsService.Category;
 import hr.tvz.salon.cms.NewsService.Page;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -26,8 +28,9 @@ class PublicNewsController {
     @GetMapping
     public Page list(@RequestParam(defaultValue = "") @Size(max = 120) String q,
                      @RequestParam(required = false) @Positive Long categoryId,
-                     @RequestParam(defaultValue = "0") @PositiveOrZero int page) {
-        return news.articles(q, categoryId, page, true, null);
+                     @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                     @RequestParam(defaultValue = "20") @Min(1) @Max(20) int size) {
+        return news.articles(q, categoryId, page, size, true, null);
     }
 
     @GetMapping("/categories")
