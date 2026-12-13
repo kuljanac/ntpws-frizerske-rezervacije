@@ -1,18 +1,35 @@
+import { setSiteText, text } from './site-text.js'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { HomePage, ManageBooking } from './booking.jsx'
 import { AuthPage } from './auth.jsx'
 import { AdminPage } from './admin.jsx'
 import { CmsPage, NewsArticle, NewsPage } from './news.jsx'
 import { AboutPage, ProfilePage } from './project.jsx'
 import './styles.css'
+import { api, SESSION_ENDED } from './api.js'
 
-function App() {
-  const [session, setSession] = useState(null)
+function App({ initialAccount }) {
+  // The session itself lives in an HttpOnly cookie; React keeps only the account it belongs to.
+  const [session, setSession] = useState(initialAccount ? { account: initialAccount } : null)
   const location = useLocation()
+  const navigate = useNavigate()
   const isAdmin = session?.account.role === 'ADMIN'
   const canEdit = isAdmin || session?.account.role === 'EDITOR'
+
+  useEffect(() => {
+    const ended = () => setSession(null)
+    window.addEventListener(SESSION_ENDED, ended)
+    return () => window.removeEventListener(SESSION_ENDED, ended)
+  }, [])
+
+  async function logout() {
+    // The local view signs out even if the server is unreachable; the cookie then expires on its own.
+    await api('/auth/logout', { method: 'POST' }).catch(() => {})
+    setSession(null)
+    navigate('/')
+  }
 
   useEffect(() => {
     if (location.pathname === '/' && ['#usluge', '#rezervacija'].includes(location.hash)) {
@@ -23,22 +40,22 @@ function App() {
   }, [location.pathname, location.hash])
 
   return <>
-    <a className="skip" href="#main">Prijeđi na sadržaj</a>
+    <a className="skip" href="#main">{text("main.prijedi_na_sadrzaj")}</a>
     <header className="site-header">
       <div className="container header-content">
-        <Link to="/" className="brand">atelje<span>.</span><small>FRIZERSKI SALON</small></Link>
-        <nav aria-label="Glavna navigacija">
-          <Link to="/#usluge">Usluge</Link>
-          <NavLink to="/novosti">Novosti</NavLink>
-          <NavLink to="/upravljanje">Moja rezervacija</NavLink>
-          <NavLink to="/o-projektu">O projektu</NavLink>
-          {session && <NavLink to="/profil">Moj profil</NavLink>}
-          {isAdmin && <NavLink to="/admin">Administracija</NavLink>}
-          {canEdit && <NavLink to="/cms">CMS</NavLink>}
+        <Link to="/" className="brand">{text("main.atelje")}<span>.</span><small>{text("main.frizerski_salon")}</small></Link>
+        <nav aria-label={text("main.glavna_navigacija")}>
+          <Link to="/#usluge">{text("admin.usluge")}</Link>
+          <NavLink to="/novosti">{text("main.novosti")}</NavLink>
+          <NavLink to="/upravljanje">{text("booking.moja_rezervacija")}</NavLink>
+          <NavLink to="/o-projektu">{text("main.o_projektu")}</NavLink>
+          {session && <NavLink to="/profil">{text("main.moj_profil")}</NavLink>}
+          {isAdmin && <NavLink to="/admin">{text("admin.administracija")}</NavLink>}
+          {canEdit && <NavLink to="/cms">{text("main.cms")}</NavLink>}
         </nav>
         {session
-          ? <button type="button" className="button secondary" onClick={() => setSession(null)}>Odjava</button>
-          : <NavLink className="button secondary" to="/prijava">Prijava</NavLink>}
+          ? <button type="button" className="button secondary" onClick={logout}>{text("main.odjava")}</button>
+          : <NavLink className="button secondary" to="/prijava">{text("auth.prijava")}</NavLink>}
       </div>
     </header>
     <main id="main">
@@ -53,16 +70,16 @@ function App() {
           : <Restricted session={session} />} />
         <Route path="/prijava" element={<AuthPage key="login" session={session} setSession={setSession} />} />
         <Route path="/registracija" element={<AuthPage key="register" register session={session} setSession={setSession} />} />
-        <Route path="/admin" element={isAdmin ? <AdminPage auth={session.auth} /> : <Restricted session={session} />} />
-        <Route path="/cms" element={canEdit ? <CmsPage auth={session.auth} isAdmin={isAdmin} /> : <Restricted session={session} />} />
-        <Route path="*" element={<div className="container page"><h1>Stranica nije pronađena</h1>
-          <Link to="/">Povratak na početnu</Link></div>} />
+        <Route path="/admin" element={isAdmin ? <AdminPage account={session.account} /> : <Restricted session={session} />} />
+        <Route path="/cms" element={canEdit ? <CmsPage isAdmin={isAdmin} /> : <Restricted session={session} />} />
+        <Route path="*" element={<div className="container page"><h1>{text("main.stranica_nije_pronadena")}</h1>
+          <Link to="/">{text("main.povratak_na_pocetnu")}</Link></div>} />
       </Routes>
     </main>
     <footer className="site-footer">
       <div className="container footer-content">
-        <Link to="/" className="brand">atelje<span>.</span></Link>
-        <span>Studentski projekt · TVZ 2026./2027.</span>
+        <Link to="/" className="brand">{text("main.atelje")}<span>.</span></Link>
+        <span>{text("main.studentski_projekt_tvz_2026_2027")}</span>
       </div>
     </footer>
   </>
@@ -70,9 +87,25 @@ function App() {
 
 function Restricted({ session }) {
   if (!session) return <Navigate to="/prijava" replace />
-  return <div className="container page"><h1>Pristup je ograničen</h1>
-    <p>Ova stranica nije dostupna vašem korisničkom računu.</p><Link to="/">Povratak na početnu</Link>
+  return <div className="container page"><h1>{text("main.pristup_je_ogranicen")}</h1>
+    <p>{text("main.ova_stranica_nije_dostupna_vasem_korisnickom_racunu")}</p><Link to="/">{text("main.povratak_na_pocetnu")}</Link>
   </div>
 }
 
-createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>)
+const root = createRoot(document.getElementById('root'))
+
+async function start() {
+  try {
+    const texts = await api('/site-text')
+    if (!texts?.['main.document_title']) throw new Error('Site text is unavailable')
+    setSiteText(texts)
+    document.title = text('main.document_title')
+    // 401 only means nobody is signed in on this browser.
+    const account = await api('/auth/me').catch(() => null)
+    root.render(<BrowserRouter><App initialAccount={account} /></BrowserRouter>)
+  } catch {
+    root.render(<p role="alert">Sadržaj nije dostupan. Osvježite stranicu za ponovni pokušaj.</p>)
+  }
+}
+
+start()

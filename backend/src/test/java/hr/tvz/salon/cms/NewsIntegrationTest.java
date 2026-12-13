@@ -17,6 +17,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -165,7 +166,9 @@ class NewsIntegrationTest {
     @Test
     void profileRequiresAuthenticationAndValidDisplayName() throws Exception {
         mvc.perform(put("/api/auth/me").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Ana\"}"))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isForbidden());
+        mvc.perform(put("/api/auth/me").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"displayName\":\"Ana\"}")).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/auth/me").with(account("CUSTOMER")).contentType(MediaType.APPLICATION_JSON)
             .content("{\"displayName\":\"  \"}")).andExpect(status().isBadRequest());
     }
@@ -194,7 +197,12 @@ class NewsIntegrationTest {
             .andExpect(jsonPath("$.items.length()").value(20)).andExpect(jsonPath("$.hasMore").value(true));
         mvc.perform(get("/api/news").param("categoryId", String.valueOf(category)).param("page", "1"))
             .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.hasMore").value(false));
+        mvc.perform(get("/api/news").param("categoryId", String.valueOf(category)).param("size", "3"))
+            .andExpect(jsonPath("$.items.length()").value(3)).andExpect(jsonPath("$.hasMore").value(true));
         mvc.perform(get("/api/news").param("page", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/news").param("size", "21")).andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.message").value("Neispravan zahtjev"));
     }
 
     private void setPublication(RequestPostProcessor editor, long article, boolean published) throws Exception {

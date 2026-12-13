@@ -92,7 +92,7 @@ test('administrator edits the catalog and schedule, manages absences, and cancel
   const employee = 'Ana ' + key
   await page.goto('/prijava')
   await login(page, adminEmail, randomUUID())
-  await expect(page.getByRole('alert')).toContainText('Prijava nije valjana')
+  await expect(page.getByRole('alert')).toContainText('Pogrešan e-mail ili lozinka')
   await login(page, adminEmail, adminPassword)
   await expect(page.getByRole('heading', { name: 'Administracija' })).toBeVisible()
   await page.getByLabel('Naziv usluge').fill(service)

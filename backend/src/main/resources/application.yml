@@ -12,6 +12,15 @@ spring:
 server:
   error:
     include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: 60m
+      cookie:
+        http-only: true
+        same-site: lax
+        # Na javnoj HTTPS instalaciji postaviti SALON_COOKIE_SECURE=true.
+        secure: ${SALON_COOKIE_SECURE:false}
 salon:
   frontend-origin: ${SALON_FRONTEND_ORIGIN:http://localhost:5173}
   time-zone: Europe/Zagreb

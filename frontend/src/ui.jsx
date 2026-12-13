@@ -1,8 +1,9 @@
+import { text } from './site-text.js'
 import { cloneElement, useId } from 'react'
 import { formatTime } from './time.js'
 
-export function QueryFeedback({ query, empty, emptyMessage = 'Nema rezultata.' }) {
-  if (query.loading) return <p className="muted" role="status">Učitavanje…</p>
+export function QueryFeedback({ query, empty, emptyMessage = text("ui.nema_rezultata") }) {
+  if (query.loading) return <p className="muted" role="status">{text("ui.ucitavanje")}</p>
   if (query.error) return <ErrorMessage error={query.error} />
   if (empty) return <p className="muted">{emptyMessage}</p>
   return null
@@ -12,17 +13,21 @@ export function ErrorMessage({ error }) {
   return error ? <p className="notice error" role="alert">{error.message}</p> : null
 }
 
-export function Field({ label, children }) {
+export function Field({ label, children, error, hint }) {
   const id = useId()
-  return <div className="field"><label htmlFor={id}>{label}</label>{cloneElement(children, { id })}</div>
+  const note = error || hint
+  return <div className="field"><label htmlFor={id}>{label}</label>
+    {cloneElement(children, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': note ? id + '-note' : undefined })}
+    {note && <small id={id + '-note'} className={error ? 'field-error' : 'muted'}>{note}</small>}
+  </div>
 }
 
 export function SlotPicker({ query, selected, onSelect }) {
   return (
     <fieldset className="slot-picker">
-      <legend>Slobodni termini</legend>
+      <legend>{text("ui.slobodni_termini")}</legend>
       <QueryFeedback query={query} empty={query.data?.length === 0}
-        emptyMessage="Za ovaj datum nema slobodnih termina. Odaberite drugi datum." />
+        emptyMessage={text("ui.za_ovaj_datum_nema_slobodnih_termina_odaberite_drugi_da")} />
       <div className="slots">
         {query.data?.map(({ startsAt, endsAt }) => (
           <button key={startsAt} type="button" className="slot" aria-pressed={selected === startsAt}
@@ -38,20 +43,16 @@ export function SlotPicker({ query, selected, onSelect }) {
 export function Pagination({ page, hasMore, setPage }) {
   if (page === 0 && !hasMore) return null
   return <div className="pagination">
-    <button type="button" className="button secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
-      Prethodna
-    </button>
-    <span>Stranica {page + 1}</span>
-    <button type="button" className="button secondary" disabled={!hasMore} onClick={() => setPage(page + 1)}>
-      Sljedeća
-    </button>
+    <button type="button" className="button secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>{text("ui.prethodna")}</button>
+    <span>{text("ui.stranica")}{page + 1}</span>
+    <button type="button" className="button secondary" disabled={!hasMore} onClick={() => setPage(page + 1)}>{text("ui.sljedeca")}</button>
   </div>
 }
 
 export function EmployeeSelect({ employees, value, onChange, activeOnly = false }) {
-  return <Field label="Frizer">
+  return <Field label={text("ui.frizer")}>
     <select required value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Odaberite frizera</option>
+      <option value="">{text("ui.odaberite_frizera")}</option>
       {employees.filter((employee) => !activeOnly || employee.active).map((employee) =>
         <option key={employee.id} value={employee.id}>{employee.displayName}</option>
       )}

@@ -87,6 +87,9 @@ input, select, textarea {
   border-radius: .3rem; background: #fffefa; color: var(--ink); padding: .58rem .72rem;
 }
 textarea { resize: vertical; min-height: 5rem; }
+[aria-invalid='true'] { border-color: #a3313f; box-shadow: 0 0 0 1px #a3313f; }
+.field-error { color: #8c2739; font-weight: 650; }
+.field small { font-size: .84rem; }
 .button, .tab-bar button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem;
   padding: .58rem .95rem; border: 1px solid transparent; border-radius: .32rem;
@@ -137,6 +140,13 @@ textarea { resize: vertical; min-height: 5rem; }
 #article-body-label { font-weight: 700; font-size: .91rem; }
 .calendar-stats { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .calendar-stats dd { font-size: 1.55rem; font-weight: 750; }
+.news-card { align-content: start; }
+.news-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .3rem; background: #eae0d0; }
+.badge { display: inline-block; padding: .1rem .45rem; border-radius: 999px; font-size: .78rem; font-weight: 700;
+  border: 1px solid var(--line); color: var(--muted); }
+.badge.off { color: #8c2739; border-color: #d3a8a9; background: #f9e8e8; }
+.user-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
+.user-controls .field { min-width: 9.5rem; }
 
 @media (max-width: 800px) {
   .container { width: calc(100% - 2rem); }

@@ -1,49 +1,62 @@
-const errors = {
-  400: 'Provjerite unesene podatke.',
-  401: 'Prijava nije valjana. Provjerite e-mail i lozinku.',
-  403: 'Nemate pristup ovoj stranici.',
-  404: 'Zapis nije pronađen.',
-  409: 'Podaci su se promijenili. Osvježite prikaz i pokušajte ponovno.',
-  410: 'Poveznica je istekla ili rezervacija više nije aktivna.',
-  413: 'Slika smije imati najviše 2 MB.',
-  415: 'Odaberite valjanu JPEG ili PNG sliku.',
-}
+import { text } from './site-text.js'
+const errors = () => ({
+  400: text("api.provjerite_unesene_podatke"),
+  401: text("api.prijava_nije_valjana_provjerite_e_mail_i_lozinku"),
+  403: text("api.nemate_pristup_ovoj_stranici"),
+  404: text("api.zapis_nije_pronaden"),
+  409: text("api.podaci_su_se_promijenili_osvjezite_prikaz_i_pokusajte_p"),
+  410: text("api.poveznica_je_istekla_ili_rezervacija_vise_nije_aktivna"),
+  413: text("api.slika_smije_imati_najvise_2_mb"),
+  415: text("api.odaberite_valjanu_jpeg_ili_png_sliku"),
+})
 
 export class ApiError extends Error {
   constructor(status, message) {
-    super(message || errors[status] || 'Dogodila se pogreška. Pokušajte ponovno.')
+    super(message || errors()[status] || text("api.dogodila_se_pogreska_pokusajte_ponovno"))
     this.status = status
   }
 }
 
-export function basicAuth(email, password) {
-  const bytes = new TextEncoder().encode(email.trim() + ':' + password)
-  return 'Basic ' + btoa(String.fromCharCode(...bytes))
+// Fired when the server no longer accepts the session (logout elsewhere, deactivation, password change).
+export const SESSION_ENDED = 'salon:session-ended'
+
+function csrfToken() {
+  const cookie = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='))
+  return cookie ? decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) : ''
 }
 
-export async function api(path, { method = 'GET', body, auth, signal, asImage = false } = {}) {
-  const headers = { Accept: asImage ? 'image/png, image/jpeg, application/json' : 'application/json' }
+// The backend sets XSRF-TOKEN on every response; after logout the cookie is gone until the next request.
+async function ensureCsrfToken() {
+  if (!csrfToken()) await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' })
+  return csrfToken()
+}
+
+export async function api(path, { method = 'GET', body, signal, asImage = false } = {}) {
+  const headers = {
+    Accept: asImage ? 'image/png, image/jpeg, application/json' : 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+  }
   const multipart = body instanceof FormData
   if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
-  if (auth) {
-    headers.Authorization = auth
-    headers['X-Requested-With'] = 'XMLHttpRequest'
-  }
   let response
   try {
+    if (method !== 'GET') headers['X-XSRF-TOKEN'] = await ensureCsrfToken()
     response = await fetch('/api' + path, {
-      method, headers, signal, credentials: 'omit', cache: 'no-store',
+      method, headers, signal, credentials: 'same-origin', cache: 'no-store',
       body: body === undefined || multipart ? body : JSON.stringify(body),
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error
-    throw new Error('Poslužitelj nije dostupan. Pokušajte ponovno.')
+    throw new Error(text('api.unavailable'))
   }
 
   if (response.ok && asImage) return response.blob()
   const result = response.headers.get('content-type')?.includes('application/json')
     ? await response.json() : null
-  if (!response.ok) throw new ApiError(response.status, result?.message)
+  if (!response.ok) {
+    if (response.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event(SESSION_ENDED))
+    throw new ApiError(response.status, result?.message)
+  }
   return result
 }
 

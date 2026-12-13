@@ -1,10 +1,11 @@
+import { text } from './site-text.js'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { ErrorMessage, Field, QueryFeedback } from './ui.jsx'
 
-const formatting = [
-  ['Podebljano', 'bold'], ['Kurziv', 'italic'],
-  ['Popis', 'insertUnorderedList'], ['Numerirani popis', 'insertOrderedList'],
+const formatting = () => [
+  [text("news-editor.podebljano"), 'bold'], [text("news-editor.kurziv"), 'italic'],
+  [text("news-editor.popis"), 'insertUnorderedList'], [text("news-editor.numerirani_popis"), 'insertOrderedList'],
 ]
 
 export function RichTextEditor({ article, editor, disabled }) {
@@ -22,9 +23,9 @@ export function RichTextEditor({ article, editor, disabled }) {
   }
 
   return <div className="field">
-    <span id="article-body-label">Tekst vijesti</span>
-    <div className="actions" role="group" aria-label="Oblikovanje teksta">
-      {formatting.map(([label, command]) => <button key={command} type="button" className="button secondary small"
+    <span id="article-body-label">{text("news-editor.tekst_vijesti")}</span>
+    <div className="actions" role="group" aria-label={text("news-editor.oblikovanje_teksta")}>
+      {formatting().map(([label, command]) => <button key={command} type="button" className="button secondary small"
         onMouseDown={(event) => event.preventDefault()} onClick={() => format(command)}>{label}</button>)}
     </div>
     <div className="rich-editor" ref={editor} role="textbox" aria-labelledby="article-body-label"
@@ -36,12 +37,12 @@ export function RichTextEditor({ article, editor, disabled }) {
   </div>
 }
 
-function ImagePreview({ auth, id, alt }) {
+function ImagePreview({ id, alt }) {
   const [preview, setPreview] = useState({})
   useEffect(() => {
     const controller = new AbortController()
     let url
-    api('/cms/articles/' + id + '/image', { auth, asImage: true, signal: controller.signal })
+    api('/cms/articles/' + id + '/image', { asImage: true, signal: controller.signal })
       .then((blob) => {
         if (controller.signal.aborted) return
         url = URL.createObjectURL(blob)
@@ -52,37 +53,37 @@ function ImagePreview({ auth, id, alt }) {
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [auth, id])
+  }, [id])
 
   return preview.url ? <img className="article-image" src={preview.url} alt={alt} /> :
     <QueryFeedback query={{ loading: !preview.error, error: preview.error }} />
 }
 
-export function ArticleImageEditor({ auth, article, state, close }) {
+export function ArticleImageEditor({ article, state, close }) {
   const path = '/articles/' + article.id + '/image'
 
   function upload(event) {
     event.preventDefault()
-    state.mutate(path, 'PUT', new FormData(event.currentTarget), 'Slika je spremljena.')
+    state.mutate(path, 'PUT', new FormData(event.currentTarget), text("news-editor.slika_je_spremljena"))
   }
 
   return <section className="panel stack">
-    <h3>Slika vijesti</h3>
+    <h3>{text("news-editor.slika_vijesti")}</h3>
     <p>{article.title}</p>
-    {article.hasImage && <ImagePreview auth={auth} id={article.id} alt={article.imageAlt} />}
+    {article.hasImage && <ImagePreview id={article.id} alt={article.imageAlt} />}
     <form className="stack" onSubmit={upload}>
-      <Field label="JPEG ili PNG slika"><input type="file" name="file" accept="image/png,image/jpeg" required /></Field>
-      <Field label="Opis slike"><input name="altText" maxLength={160} required defaultValue={article.imageAlt || ''} /></Field>
-      <p className="muted">Najviše 2 MB i 8 megapiksela.</p>
+      <Field label={text("news-editor.jpeg_ili_png_slika")}><input type="file" name="file" accept="image/png,image/jpeg" required /></Field>
+      <Field label={text("news-editor.opis_slike")}><input name="altText" maxLength={160} required defaultValue={article.imageAlt || ''} /></Field>
+      <p className="muted">{text("news-editor.najvise_2_mb_i_8_megapiksela")}</p>
       <div className="actions">
-        <button className="button" disabled={state.pending}>{article.hasImage ? 'Zamijeni sliku' : 'Prenesi sliku'}</button>
+        <button className="button" disabled={state.pending}>{article.hasImage ? text("news-editor.zamijeni_sliku") : text("news-editor.prenesi_sliku")}</button>
         {article.hasImage && <button type="button" className="button danger" disabled={state.pending}
           onClick={() => {
-            if (window.confirm('Ukloniti sliku s ove vijesti?')) {
-              state.mutate(path, 'DELETE', undefined, 'Slika je uklonjena.')
+            if (window.confirm(text("news-editor.ukloniti_sliku_s_ove_vijesti"))) {
+              state.mutate(path, 'DELETE', undefined, text("news-editor.slika_je_uklonjena"))
             }
-          }}>Ukloni sliku</button>}
-        <button type="button" className="button secondary" onClick={close}>Zatvori</button>
+          }}>{text("news-editor.ukloni_sliku")}</button>}
+        <button type="button" className="button secondary" onClick={close}>{text("news-editor.zatvori")}</button>
       </div>
     </form>
   </section>
