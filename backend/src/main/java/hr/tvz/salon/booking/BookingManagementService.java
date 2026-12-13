@@ -80,12 +80,12 @@ class BookingManagementService {
                 rs.getString("status"), BookingToken.earlier(start, expiry));
         }, hash);
         if (result.isEmpty()) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Poveznica za rezervaciju nije valjana");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.poveznica_za_rezervaciju_nije_valjana");
         }
         ManagedBooking booking = result.get(0);
         if (!booking.expiresAt().isAfter(clock.instant())
                 || !List.of("PENDING", "CONFIRMED").contains(booking.status())) {
-            throw new BookingException(HttpStatus.GONE, "Poveznica je istekla ili rezervacija više nije aktivna");
+            throw new BookingException(HttpStatus.GONE, "error.poveznica_je_istekla_ili_rezervacija_vise_nije_aktivna");
         }
         return booking;
     }

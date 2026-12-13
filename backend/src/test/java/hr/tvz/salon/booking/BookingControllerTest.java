@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookingControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean BookingService service;
+    @MockitoBean JdbcTemplate jdbc;
 
     @Test
     void servicesArePublic() throws Exception {
@@ -32,13 +34,16 @@ class BookingControllerTest {
 
     @Test
     void rejectsInvalidBookingRequest() throws Exception {
+        when(jdbc.queryForObject("SELECT text_value FROM site_text WHERE text_key = ?",
+            String.class, "error.neispravan_zahtjev")).thenReturn("Provjerite zahtjev");
         mvc.perform(post("/api/bookings")
               .contentType(MediaType.APPLICATION_JSON)
               .content("""
                    {"employeeId":1,"serviceId":1,"customerName":"","customerEmail":"invalid",
                     "startsAt":"2026-12-01T10:00:00+01:00"}
                    """))
-           .andExpect(status().isBadRequest());
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.message").value("Provjerite zahtjev"));
     }
 
     @Test

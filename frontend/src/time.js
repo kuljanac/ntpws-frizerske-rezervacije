@@ -1,3 +1,4 @@
+import { text } from './site-text.js'
 import { DateTime } from 'luxon'
 
 export const salonZone = 'Europe/Zagreb'
@@ -9,10 +10,10 @@ export function today() {
 export function salonDateTime(value) {
   const local = DateTime.fromISO(value, { zone: salonZone })
   if (!local.isValid || local.toFormat("yyyy-MM-dd'T'HH:mm") !== value) {
-    throw new Error('Odaberite postojeće lokalno vrijeme u Zagrebu.')
+    throw new Error(text('time.invalid_local_time'))
   }
   if (local.getPossibleOffsets().length > 1) {
-    throw new Error('Ovo se vrijeme ponavlja pri promjeni sata. Odaberite drugo vrijeme.')
+    throw new Error(text('time.ambiguous_local_time'))
   }
   return local.toISO({ suppressMilliseconds: true })
 }

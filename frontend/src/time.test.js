@@ -10,8 +10,8 @@ test('absence timestamps use the salon offset in winter and summer', () => {
 })
 
 test('local time input rejects missing and ambiguous times at daylight-saving boundaries', () => {
-  assert.throws(() => salonDateTime('2026-03-29T02:15'), /postojeće/)
-  assert.throws(() => salonDateTime('2026-10-25T02:15'), /ponavlja/)
+  assert.throws(() => salonDateTime('2026-03-29T02:15'), { message: 'time.invalid_local_time' })
+  assert.throws(() => salonDateTime('2026-10-25T02:15'), { message: 'time.ambiguous_local_time' })
 })
 
 test('management extracts a correctly shaped fragment and ignores query-string tokens', () => {

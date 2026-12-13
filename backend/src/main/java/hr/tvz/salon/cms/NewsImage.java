@@ -18,7 +18,7 @@ record NewsImage(String mediaType, byte[] data, String altText) {
 
     static NewsImage read(MultipartFile upload, String altText) {
         if (upload.getSize() > MAX_BYTES) {
-            throw new BookingException(HttpStatus.PAYLOAD_TOO_LARGE, "Slika smije imati najviše 2 MB");
+            throw new BookingException(HttpStatus.PAYLOAD_TOO_LARGE, "error.slika_smije_imati_najvise_2_mb");
         }
         try (var source = upload.getInputStream(); var input = new MemoryCacheImageInputStream(source)) {
             var readers = ImageIO.getImageReaders(input);
@@ -37,7 +37,7 @@ record NewsImage(String mediaType, byte[] data, String altText) {
                 }
                 reader.setInput(input, true, true);
                 if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
-                    throw new BookingException(HttpStatus.BAD_REQUEST, "Slika smije imati najviše 8 megapiksela");
+                    throw new BookingException(HttpStatus.BAD_REQUEST, "error.slika_smije_imati_najvise_8_megapiksela");
                 }
                 var output = new ByteArrayOutputStream();
                 // Encode decoded pixels only. The original filename, metadata and source bytes are discarded.
@@ -45,7 +45,7 @@ record NewsImage(String mediaType, byte[] data, String altText) {
                     throw invalidFormat();
                 }
                 if (output.size() > MAX_BYTES) {
-                    throw new BookingException(HttpStatus.PAYLOAD_TOO_LARGE, "Obrađena slika prelazi 2 MB");
+                    throw new BookingException(HttpStatus.PAYLOAD_TOO_LARGE, "error.obradena_slika_prelazi_2_mb");
                 }
                 return new NewsImage(media, output.toByteArray(), altText.strip());
             } finally {
@@ -62,6 +62,6 @@ record NewsImage(String mediaType, byte[] data, String altText) {
     }
 
     private static BookingException invalidFormat() {
-        return new BookingException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Odaberite valjanu JPEG ili PNG sliku");
+        return new BookingException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "error.odaberite_valjanu_jpeg_ili_png_sliku");
     }
 }

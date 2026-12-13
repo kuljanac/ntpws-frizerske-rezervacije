@@ -165,7 +165,7 @@ public class BookingService {
             employeeId
         );
         if (active == null || !active) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Djelatnik nije dostupan");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.djelatnik_nije_dostupan");
         }
     }
 
@@ -173,13 +173,13 @@ public class BookingService {
         int duration = requireDuration(employeeId, serviceId);
         Instant end = start.plus(duration, ChronoUnit.MINUTES);
         if (!start.isAfter(clock.instant())) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Termin mora biti u budućnosti");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.termin_mora_biti_u_buducnosti");
         }
 
         ZonedDateTime localStart = start.atZone(zone);
         ZonedDateTime localEnd = end.atZone(zone);
         if (!localStart.toLocalDate().equals(localEnd.toLocalDate())) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Termin mora završiti isti dan");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.termin_mora_zavrsiti_isti_dan");
         }
         Hours hours = workingHours(employeeId, localStart.toLocalDate());
         if (hours == null || localStart.toLocalTime().isBefore(hours.start()) ||
@@ -188,7 +188,7 @@ public class BookingService {
                 localStart.toLocalTime().getNano() != 0 ||
                 (localStart.toLocalTime().toSecondOfDay() / 60 -
                  hours.start().toSecondOfDay() / 60) % slotInterval != 0) {
-            throw new BookingException(HttpStatus.BAD_REQUEST, "Termin je izvan radnog vremena");
+            throw new BookingException(HttpStatus.BAD_REQUEST, "error.termin_je_izvan_radnog_vremena");
         }
 
         Integer absences = jdbc.queryForObject(
@@ -197,7 +197,7 @@ public class BookingService {
             Integer.class, employeeId, Timestamp.from(end), Timestamp.from(start)
         );
         if (absences != null && absences > 0) {
-            throw new BookingException(HttpStatus.CONFLICT, "Djelatnik je odsutan u odabranom terminu");
+            throw new BookingException(HttpStatus.CONFLICT, "error.djelatnik_je_odsutan_u_odabranom_terminu");
         }
 
         Integer overlapping = jdbc.queryForObject(
@@ -206,7 +206,7 @@ public class BookingService {
             Integer.class, employeeId, Timestamp.from(end), Timestamp.from(start), excludedId
         );
         if (overlapping != null && overlapping > 0) {
-            throw new BookingException(HttpStatus.CONFLICT, "Odabrani termin je zauzet");
+            throw new BookingException(HttpStatus.CONFLICT, "error.odabrani_termin_je_zauzet");
         }
 
         return end;
@@ -216,7 +216,7 @@ public class BookingService {
         Throwable cause = ex;
         while (cause != null) {
             if (cause instanceof java.sql.SQLException sql && "23P01".equals(sql.getSQLState())) {
-                return new BookingException(HttpStatus.CONFLICT, "Odabrani termin je zauzet");
+                return new BookingException(HttpStatus.CONFLICT, "error.odabrani_termin_je_zauzet");
             }
             cause = cause.getCause();
         }
@@ -232,7 +232,7 @@ public class BookingService {
             (rs, row) -> rs.getInt(1), serviceId, employeeId
         );
         if (durations.isEmpty()) {
-            throw new BookingException(HttpStatus.NOT_FOUND, "Usluga nije dostupna kod odabranog djelatnika");
+            throw new BookingException(HttpStatus.NOT_FOUND, "error.usluga_nije_dostupna_kod_odabranog_djelatnika");
         }
         return durations.get(0);
     }
