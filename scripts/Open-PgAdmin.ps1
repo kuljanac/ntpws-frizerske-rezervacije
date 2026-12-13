@@ -1,3 +1,6 @@
+# Otvara pgAdmin iz lokalnih alata (.\salon.cmd pgadmin) s vlastitom mapom postavki i, ako ga još nema,
+# dodaje server "Atelje (lokalno)" ograničen na bazu salon. Lozinku baze kopira u međuspremnik.
+# Pokreće PostgreSQL ako ne radi.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 $settings = Get-LocalSettings
@@ -44,11 +47,20 @@ try {
     } finally {
         Pop-Location
     }
-    Start-Process -FilePath $runtime
+    # Drugi primjerak ne moze dijeliti mapu predmemorije s prvim i samo ispisuje pogreske, pa se ne pokrece.
+    $fullRuntime = [IO.Path]::GetFullPath($runtime)
+    $open = @(Get-Process -Name pgAdmin4 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $fullRuntime }).Count -gt 0
+    if (!$open) {
+        New-Item -ItemType Directory -Force $script:LogRoot | Out-Null
+        # Ispis pgAdmina ide u log, a ne u prozor iz kojeg je pokrenut.
+        Start-Process -FilePath $runtime -RedirectStandardOutput (Join-Path $script:LogRoot 'pgadmin.log') `
+            -RedirectStandardError (Join-Path $script:LogRoot 'pgadmin.err')
+    }
 } finally {
     $env:APPDATA = $userAppData
 }
 
 Set-Clipboard -Value (Get-PlainPassword $settings.DatabasePassword)
-Write-Host "pgAdmin se otvara: server '$name', baza salon, korisnik $($settings.DatabaseUser)."
+if ($open) { Write-Host "pgAdmin je vec otvoren: server '$name', baza salon, korisnik $($settings.DatabaseUser)." }
+else { Write-Host "pgAdmin se otvara: server '$name', baza salon, korisnik $($settings.DatabaseUser)." }
 Write-Host 'Lozinka baze je kopirana u medjuspremnik. Zalijepite je kod prvog spajanja (po zelji oznacite Save password).'
