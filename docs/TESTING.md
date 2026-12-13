@@ -5,7 +5,7 @@ Svi testovi koriste izmišljene podatke (`@example.test`, `@salon.local`).
 
 | Vrsta | Naredba | Rezultat |
 | --- | --- | --- |
-| Backend testovi (JUnit, MockMvc, stvarna PostgreSQL baza `salon_test`) | `.\salon.cmd testovi` | 29 testova, 0 pogrešaka |
+| Backend testovi (JUnit, MockMvc, stvarna PostgreSQL baza `salon_test`) | `.\salon.cmd testovi` | 30 testova, 0 pogrešaka |
 | Obavezni scenariji nad pokrenutom aplikacijom (HTTP prema stvarnom API-ju) | `.\salon.cmd scenariji` | 32 scenarija, 0 neuspjelih |
 | Rezervacija, dvostruki upis, promjena, otkazivanje i istek tokena, uz provjeru u bazi | `.\salon.cmd provjeri` | 5 provjera, sve prolaze |
 | OpenAPI ugovor i JSON Schema (valjan i nevaljan primjer) | `npm run check:api` u mapi `frontend` | 41 putanja; valjan primjer prihvaćen, nevaljan odbijen |
@@ -49,6 +49,7 @@ Svi testovi koriste izmišljene podatke (`@example.test`, `@salon.local`).
 | `<script>` u tekstu vijesti | Uklonjen | Javni `bodyHtml` sadrži samo `<p>` i `<strong>` |
 | Brisanje kategorije s vijestima | 409 | 409 „Kategorija se koristi u vijestima” |
 | Dva istodobna zahtjeva za isti termin | Uspije samo jedan | Jedan 201, drugi 409 (`BookingIntegrationTest`) |
+| Otkazivanje dok se događaj upravo sprema u Google Calendar | Otkazivanje pričeka sinkronizaciju, bez pogreške | Obje operacije uspiju, otkazivanje se ponovno stavlja u red; bez ispravka PostgreSQL javlja *deadlock* (`CalendarSyncConcurrencyTest`) |
 ## Ispis zadnjeg izvođenja `.\salon.cmd scenariji`
 
 | Scenarij | Očekivano | Dobiveno | Prošlo |

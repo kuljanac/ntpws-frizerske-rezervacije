@@ -135,7 +135,7 @@ Potvrđena rezervacija sprema se u PostgreSQL red u istoj transakciji. Pozadinsk
 ## Testiranje
 
 ```powershell
-.\salon.cmd testovi            # 29 backend testova na stvarnoj PostgreSQL bazi
+.\salon.cmd testovi            # 30 backend testova na stvarnoj PostgreSQL bazi
 .\salon.cmd scenariji          # 32 obavezna scenarija nad pokrenutom aplikacijom
 cd frontend; npm test; npm run check:api
 ```

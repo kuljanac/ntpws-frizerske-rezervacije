@@ -33,13 +33,17 @@ class CalendarSyncWorker {
             if (job == null) {
                 return;
             }
-            // Read the current booking after locking the queue row. Subsequent edits enqueue it again.
-            Event event = jdbc.queryForObject("""
+            // Lock the booking now: edits lock it before their trigger touches the queue row we hold, so waiting
+            // for it later would deadlock. A booking that is being edited is skipped; the edit enqueues it again.
+            Event event = jdbc.query("""
                 SELECT calendar_event_key, starts_at, ends_at, status IN ('PENDING','CONFIRMED') AS active
-                FROM appointments WHERE id = ?
-                """, (rs, row) -> new Event(rs.getObject("calendar_event_key", UUID.class),
+                FROM appointments WHERE id = ? FOR NO KEY UPDATE SKIP LOCKED
+                """, rs -> rs.next() ? new Event(rs.getObject("calendar_event_key", UUID.class),
                     rs.getTimestamp("starts_at").toInstant(), rs.getTimestamp("ends_at").toInstant(),
-                    rs.getBoolean("active")), job.id());
+                    rs.getBoolean("active")) : null, job.id());
+            if (event == null) {
+                return;
+            }
             String eventId = "salon" + event.key().toString().replace("-", "");
             String link;
             try {
