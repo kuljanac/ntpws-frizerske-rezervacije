@@ -1,24 +1,33 @@
-# Demonstracija i provjera zahtjeva
+# Tok demonstracije za obranu
 
-Pokreni aplikaciju prema [README-u](../README.md) na zasebnoj razvojnoj bazi. Učitaj [demo podatke](demo_seed.sql) nakon Flyway migracija. U demonstraciji koristi izmišljene podatke za korisnike i klijente.
+Prije obrane:
 
-| Stavka projektnog plana | Demonstracija | Automatizirana provjera |
-| --- | --- | --- |
-| Javni katalog, raspoloživi termini i upis rezervacije | Odaberi uslugu, frizera, datum i slobodan termin; potvrdi rezervaciju | Preglednik + Spring Boot + PostgreSQL; konflikt HTTP 409 i osvježavanje termina |
-| Sprječavanje dvostruke rezervacije | Dva klijenta pokušaju zauzeti isti termin; uspije samo jedan | PostgreSQL integracijski testovi za istodobne rezervacije te promjenu nasuprot novoj rezervaciji |
-| Prijava, registracija i uloge | Gost registrira CUSTOMER račun. ADMIN ulazi u administraciju, EDITOR u CMS | Preglednik testira registraciju, pogrešnu i ispravnu prijavu. Backend testira autorizaciju svih četiriju uloga |
-| O projektu i profil | Otvori stranicu o projektu, prijavi se i spremi prikazno ime | Preglednik potvrđuje spremanje. API odbija anonimnu izmjenu i prazno ime |
-| Usluge, frizeri, radni sati, dodjele i odsutnosti | Uredi katalog i raspored. Dodaj odsutnost pa provjeri da blokira termine | Preglednik i backend integracijski testovi |
-| Administracija rezervacija | Pronađi rezervaciju i otkaži je | Preglednik i backend integracijski testovi |
-| CMS | Dodaj kategoriju i nacrt, oblikuj tekst i prenesi sliku. Objavi vijest, pronađi je javnim filtrom, zamijeni sliku ili vrati vijest u nacrt | Formatiranje, autor i slika prikazuju se kod objave. API odbija tuđe nacrte, slike nacrta za javnost te nedopuštene i prevelike datoteke |
-| Promjena i otkazivanje putem tokena | Spremi privatnu poveznicu, promijeni termin i zatim ga otkaži | Preglednik na mobilnom prikazu i backend. Pokriveni su valjan, neispravan i istekao token, konflikt i ponovna uporaba nakon otkaza |
-| Vanjski servis | Ponovi kreiranje, promjenu i otkazivanje uz otvoreni demo Google Calendar | Kod simuliranog HTTP 503 i odgovora bez očekivanog ID-a zapis ostaje u redu. Valjan odgovor završava sinkronizaciju |
-| Dokumentacija REST-a i modela | Otvori OpenAPI, JSON Schema i ER dijagram | `npm run check:api` validira OpenAPI i provjerava valjani i nevaljani primjer rezervacije |
+1. `.\salon.cmd pokreni` i `.\salon.cmd prijava` za demo račune.
+2. Ako je refresh token stariji od 7 dana (Google aplikacija u načinu Testing), izdaj novi i spremi ga naredbom `.\salon.cmd kalendar`, pa ponovno pokreni aplikaciju.
+3. Otvori Google Calendar testnog kalendara u drugoj kartici.
+4. Kontrolno pokreni `.\salon.cmd scenariji`; mora završiti s 0 neuspjelih.
 
-Prije obrane treba provjeriti sljedeće:
+| # | Što pokazati (zahtjev iz uputa) | Kako | Što objasniti |
+| --- | --- | --- | --- |
+| 1 | Javni dio | Početna s izdvojenim vijestima, Novosti: filtar po kategoriji, pretraga („šampon”, pa pojam bez rezultata), straničenje, detalj vijesti; O projektu | Podaci dolaze iz `GET /api/news`. Neobjavljene vijesti ne postoje za javni API (404). |
+| 2 | Rezervacija i vanjski servis | Rezerviraj termin, otvori Google Calendar (događaj se pojavi), zatim administracija → Rezervacije → **Otvori događaj** | Transakcija upisuje rezervaciju i red; radnik zove Google API s vremenskim ograničenjem i sprema `htmlLink`. |
+| 3 | Obrada pogreške | Pogrešna prijava; registracija s neispravnim e-mailom (poruka uz polje); termin koji je u međuvremenu zauzet (409) | Jedinstveni JSON `{status, message, timestamp}`, bez internih detalja. |
+| 4 | Prijava različitih uloga | Urednik → CMS (vidi samo svoje vijesti); administrator → Administracija i CMS; korisnik → Moj profil | Sesijski kolačić, novi ID sesije, CSRF token u zaglavlju `X-XSRF-TOKEN`. |
+| 5 | Upravljanje vijestima | Urednik: nova vijest (podebljano, popis), slika, spremi nacrt. Administrator: objavi, povuci, obriši uz potvrdu | Sanitizacija HTML-a (jsoup); slika se dekodira i ponovno kodira; autor, izrada i izmjena se bilježe. |
+| 6 | Kategorije | CMS → Kategorije: dodaj, preimenuj, pokušaj obrisati korištenu (409) | Strani ključ bez kaskade. |
+| 7 | Korisnici i ograničenja | Administracija → Korisnici: korisnika promoviraj u urednika, deaktiviraj ga dok je prijavljen u drugom pregledniku | `AccountStatusFilter` i `session_version`: otvorena sesija odmah prestaje vrijediti. |
+| 8 | Vlastiti API | `curl -u admin@salon.local:LOZINKA http://localhost:5173/api/admin/users`, zatim isti poziv bez `-u` (401) i kao urednik (403) | HTTP Basic za API klijente; OpenAPI i JSON Schema (`npm run check:api`). |
+| 9 | Baza i kod | ER dijagram, migracije V1–V12, `demo_seed.sql`; struktura paketa `booking`, `cms`, `admin`, `security`, `calendar` | Exclusion constraint protiv dvostrukih termina, pravila brisanja, transakcije. |
+| 10 | Mobilni prikaz | DevTools, širina 390 px | Responzivni CSS bez okvira. |
 
-- Kriteriji dopuštaju JSON ili XML za vlastiti REST API. Aplikacija koristi JSON. [Profesorove upute](https://gist.github.com/asimec1/82b53312bd1a2d340d90acde30f67320)
-- Za Google Calendar postaviti OAuth i demonstrirati sinkronizaciju sa stvarnim testnim kalendarom. [Postavljanje Google Calendara](GOOGLE_CALENDAR.md)
-- Dovršiti administraciju računa, promjenu lozinke i zahtjeve za autentifikaciju i odjavu. Za obranu pripremiti pregled svih obaveznih testova, snimke zaslona, prezentaciju i zaseban seminarski rad za svakog studenta.
+## Tok podataka (primjer za objašnjenje)
 
-Privatna poveznica prikazuje se pri izradi rezervacije i može se kopirati. Slanje e-mailom, zaštita javnih obrazaca od botova i produkcijska autentifikacija izvan su opsega lokalne demonstracije.
+Klik na **Objavi** u CMS-u radi sljedeće:
+
+1. React šalje `PUT /api/cms/articles/{id}/publication` s kolačićem sesije i zaglavljem `X-XSRF-TOKEN`.
+2. Spring Security provjeri CSRF token, učita sesiju, a `AccountStatusFilter` u bazi provjeri je li račun aktivan i s kojom ulogom.
+3. Pravilo `hasRole("ADMIN")` propušta zahtjev; urednik bi ovdje dobio 403.
+4. `CmsController` poziva `NewsService.setPublication`, koji pripremljenim upitom postavlja `published_at`.
+5. Odgovor je 204, a React osvježava popis. Javni `GET /api/news` sada vraća vijest.
+
+Privatna poveznica rezervacije prikazuje se nakon potvrde i može se kopirati. Slanje e-mailom i zaštita javnih obrazaca od botova izvan su opsega lokalne demonstracije.

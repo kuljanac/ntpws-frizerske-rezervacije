@@ -11,6 +11,10 @@ erDiagram
     NEWS_CATEGORIES ||--o{ NEWS_ARTICLES : groups
     APP_USERS |o--o{ NEWS_ARTICLES : authors
     NEWS_ARTICLES ||--o| NEWS_IMAGES : illustrates
+    SITE_TEXT {
+      varchar text_key PK
+      text text_value
+    }
     APP_USERS {
       bigint id PK
       varchar email UK
@@ -19,6 +23,8 @@ erDiagram
       varchar role
       boolean active
       timestamptz created_at
+      int session_version
+      timestamptz updated_at
     }
     EMPLOYEES {
       bigint id PK
@@ -55,6 +61,8 @@ erDiagram
       bigint appointment_id PK,FK
       int attempts
       timestamptz next_attempt_at
+      varchar last_error
+      timestamptz last_attempt_at
     }
     NEWS_CATEGORIES {
       bigint id PK
@@ -90,6 +98,8 @@ erDiagram
       bytea manage_token_hash UK
       timestamptz manage_token_expires_at
       uuid calendar_event_key
+      timestamptz calendar_synced_at
+      varchar calendar_event_link
     }
 ```
 
@@ -102,3 +112,20 @@ erDiagram
 - Zabrana vremenskog preklapanja za aktivne rezervacije istog djelatnika izvedena je PostgreSQL exclusion ograničenjem.
 - `published_at` je `NULL` dok je vijest nacrt. Svaka vijest pripada jednoj kategoriji.
 - `google_calendar_queue` ima najviše jedan zapis po rezervaciji. Nakon sinkronizacije zapis se uklanja, a stabilni ključ događaja ostaje na rezervaciji.
+- `app_users.email` ima jedinstveni indeks nad `lower(email)`, pa ista adresa ne može postojati dvaput ni s drukčijim velikim i malim slovima.
+- `app_users.session_version` raste pri promjeni lozinke i deaktivaciji. Sesija s manjom vrijednošću odbija se pri sljedećem zahtjevu.
+- `appointments.calendar_synced_at` i `calendar_event_link` čuvaju rezultat zadnjeg uspješnog odgovora Google Calendara.
+- `site_text` sadrži tekstove sučelja i poruke pogrešaka koje backend vraća u JSON-u.
+
+## Pravila brisanja povezanih zapisa
+
+| Veza | Pravilo | Posljedica |
+| --- | --- | --- |
+| `news_articles.category_id` → `news_categories` | bez kaskade (RESTRICT) | Kategorija s vijestima ne može se obrisati; API vraća 409 |
+| `news_articles.author_id` → `app_users` | `ON DELETE SET NULL` | Vijest ostaje, autor se prikazuje kao „Uredništvo” |
+| `news_images.article_id` → `news_articles` | `ON DELETE CASCADE` | Brisanje vijesti briše i njenu sliku |
+| `employee_services`, `working_hours`, `employee_absences` → `employees` | `ON DELETE CASCADE` | Djelatnici se u aplikaciji samo deaktiviraju, pa povijest ostaje |
+| `appointments (employee_id, service_id)` → `employee_services` | RESTRICT | Dodjela koja se koristi u rezervacijama ne može se ukloniti (409) |
+| `google_calendar_queue.appointment_id` → `appointments` | `ON DELETE CASCADE` | Red se čisti zajedno s rezervacijom |
+
+Transakcije: rezervacija i promjena termina zaključavaju redak djelatnika. Upis slike i oznaka izmjene vijesti spremaju se zajedno. Okidač za red kalendara izvodi se u istoj transakciji kao i promjena rezervacije.

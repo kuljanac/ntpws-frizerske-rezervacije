@@ -12,3 +12,12 @@ V7 dodaje prikazno ime profila, autora vijesti, vrijeme izrade, sanitizirani
 HTML i tablicu `news_images`. Starije vijesti zadržavaju običan tekst i
 ostaju u nadležnosti administratora. Brisanje računa odvaja autorstvo od
 vijesti, a brisanje vijesti uklanja pripadajuću sliku.
+
+V8 i V9 dodaju tablicu `site_text` s tekstovima sučelja i porukama pogrešaka.
+V10 dodaje `app_users.session_version` i `updated_at` (poništavanje otvorenih
+sesija pri promjeni lozinke ili deaktivaciji) te rezultat sinkronizacije s
+Google Calendarom: `appointments.calendar_synced_at`, `calendar_event_link`
+i `google_calendar_queue.last_error`, `last_attempt_at`. V11 i V12 dodaju
+tekstove za korisničke račune, administraciju korisnika i početnu stranicu.
+Demo podaci (`docs/demo_seed.sql`) sadrže tri frizera, tri usluge, četiri
+kategorije, šest objavljenih vijesti i dva nacrta.

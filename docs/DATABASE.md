@@ -13,6 +13,10 @@ Aplikacija koristi ulogu `salon`, vlasnika tih baza, bez PostgreSQL superuser,
 CREATEDB ili CREATEROLE ovlasti. Uloga `salon_owner` služi pripremi lokalnog
 klastera i baza. Povezivanje na bazu koristi SCRAM-SHA-256 i lokalno mrežno sučelje.
 
+## Naredbe
+
+`.salon.cmd` bez argumenta ispisuje sve naredbe: `pokreni`, `zaustavi`, `pripremi`, `prijava` (svi demo računi), `demo` (ponovno učitavanje demo podataka), `kalendar` (Google OAuth), `testovi`, `scenariji`, `provjeri` i `baza`.
+
 ## Pokretanje na pripremljenom računalu
 
 Otvori PowerShell u korijenu repozitorija pa pokreni:
@@ -31,7 +35,7 @@ Za administratorsku prijavu pokreni:
 .\salon.cmd prijava
 ```
 
-E-mail je `admin@salon.local`. Naredba kopira lokalnu lozinku u međuspremnik.
+Naredba ispisuje račune `admin@salon.local`, `urednik@salon.local` i `korisnik@salon.local` s lokalnim lozinkama i kopira administratorsku lozinku u međuspremnik.
 Lozinke se čuvaju u `settings.clixml` izvan repozitorija, šifrirane Windows DPAPI
 mehanizmom za korisnika koji je pripremio okruženje. Drugi Windows korisnik mora
 pripremiti vlastito okruženje.
@@ -73,6 +77,19 @@ Nakon promjene izvornog koda osvježi build:
 .\salon.cmd pripremi
 .\salon.cmd pokreni
 ```
+
+## Tekstovi sučelja
+
+Flyway migracije V8 i V9 dodaju početne tekstove u tablicu `site_text`.
+Frontend ih dohvaća s `GET /api/site-text` pri otvaranju stranice.
+Za izmjenu postojećeg teksta zadrži ključ i ažuriraj vrijednost, pa osvježi stranicu.
+
+```sql
+UPDATE site_text
+SET text_value = 'Naše usluge'
+WHERE text_key = 'admin.usluge';
+```
+
 
 ## Provjera rezervacija
 
