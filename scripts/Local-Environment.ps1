@@ -1,3 +1,8 @@
+# Zajedničke putanje i funkcije koje ostale skripte uključuju naredbom ". Local-Environment.ps1".
+# Ne pokreće se samostalno. Alati, baza, logovi i postavke nalaze se u %LOCALAPPDATA%\SalonRezervacije;
+# lozinke i tajne su u settings.clixml, šifrirane Windows DPAPI-jem za trenutnog korisnika.
+# Funkcije: provjera alata, čitanje postavki, pokretanje PostgreSQL-a, psql upiti, varijable okoline
+# za backend, čekanje da poslužitelj odgovori i praćenje pokrenutih procesa (processes.json).
 $ErrorActionPreference = 'Stop'
 $script:ProjectRoot = Split-Path -Parent $PSScriptRoot
 $script:LocalRoot = Join-Path $env:LOCALAPPDATA 'SalonRezervacije'

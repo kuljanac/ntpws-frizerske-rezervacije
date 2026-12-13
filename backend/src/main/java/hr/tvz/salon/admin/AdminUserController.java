@@ -24,6 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * ADMIN account management. An administrator cannot change their own role or deactivate
  * themselves, so the system always keeps at least one active administrator.
+ *
+ * <p>Upravljanje korisničkim računima: popis s pretragom po e-mailu ili prikaznom imenu, filtrima uloge
+ * i statusa te straničenjem po 20 zapisa; promjena uloge te aktivacija i deaktivacija. Promjena uloge
+ * vrijedi od sljedećeg zahtjeva tog korisnika, jer je {@code AccountStatusFilter} čita iz baze pri svakom
+ * zahtjevu. Deaktivacija povećava {@code session_version}, pa se već otvorene sesije poništavaju.
+ * Pokušaj izmjene vlastitog računa daje 403.
  */
 @RestController
 @RequestMapping("/api/admin/users")
@@ -40,6 +46,10 @@ public class AdminUserController {
         this.jdbc = jdbc;
     }
 
+    /**
+     * Popis korisnika, najnoviji prvi. Prazan filtar ne ograničava ništa ({@code CAST(? AS ...) IS NULL}),
+     * a dohvaća se jedan zapis više od stranice da bi se znalo postoji li sljedeća ({@code hasMore}).
+     */
     @GetMapping
     public UserPage users(@RequestParam(defaultValue = "") @Size(max = 120) String q,
                           @RequestParam(required = false) @Pattern(regexp = ROLES) String role,
@@ -95,6 +105,7 @@ public class AdminUserController {
         }
     }
 
+    // JSON oblici; uloga mora biti jedna od CUSTOMER, EMPLOYEE, EDITOR, ADMIN (@Pattern), inače 400.
     public record RoleInput(@NotNull @Pattern(regexp = ROLES) String role) {}
     public record ActiveInput(@NotNull Boolean active) {}
     public record UserRow(long id, String email, String displayName, String role, boolean active,

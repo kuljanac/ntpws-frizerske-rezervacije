@@ -1,3 +1,5 @@
+// Ulazna točka React aplikacije: učitava tekstove sučelja i postojeću prijavu, zatim iscrtava App sa
+// zaglavljem, navigacijom i rutama (React Router). Same stranice su u ostalim modulima.
 import { setSiteText, text } from './site-text.js'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +12,8 @@ import { AboutPage, ProfilePage } from './project.jsx'
 import './styles.css'
 import { api, SESSION_ENDED } from './api.js'
 
+// Glavna komponenta: navigacija ovisno o ulozi (Moj profil za prijavljene, Administracija za ADMIN, CMS za
+// ADMIN i EDITOR), rute stranica i odjava. /profil, /admin i /cms bez odgovarajuće prijave prikazuju Restricted.
 function App({ initialAccount }) {
   // The session itself lives in an HttpOnly cookie; React keeps only the account it belongs to.
   const [session, setSession] = useState(initialAccount ? { account: initialAccount } : null)
@@ -18,6 +22,7 @@ function App({ initialAccount }) {
   const isAdmin = session?.account.role === 'ADMIN'
   const canEdit = isAdmin || session?.account.role === 'EDITOR'
 
+  // Kad api() dobije 401 (deaktivacija, promjena lozinke, istek sesije), sučelje prelazi u stanje odjave.
   useEffect(() => {
     const ended = () => setSession(null)
     window.addEventListener(SESSION_ENDED, ended)
@@ -85,6 +90,8 @@ function App({ initialAccount }) {
   </>
 }
 
+// Neprijavljenog korisnika šalje na prijavu, a prijavljenom javlja da nema pristup. Ovo samo skriva
+// stranice u sučelju; prava zaštita su provjere ovlasti na poslužitelju.
 function Restricted({ session }) {
   if (!session) return <Navigate to="/prijava" replace />
   return <div className="container page"><h1>{text("main.pristup_je_ogranicen")}</h1>
@@ -94,6 +101,8 @@ function Restricted({ session }) {
 
 const root = createRoot(document.getElementById('root'))
 
+// Pokretanje: prvo tekstovi sučelja (/api/site-text), zatim postojeća prijava (/api/auth/me), pa tek onda
+// prvo iscrtavanje. Bez tekstova se prikazuje samo poruka da sadržaj nije dostupan.
 async function start() {
   try {
     const texts = await api('/site-text')

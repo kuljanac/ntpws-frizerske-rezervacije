@@ -28,6 +28,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Korisnički račun preko sesijskog kolačića: registracija, prijava, CSRF kolačić, profil i promjena
+ * lozinke ({@code /api/auth/**}). Odjavu obrađuje sam Spring Security ({@code logout} u
+ * {@link SecurityConfig}). Upiti koriste {@link JdbcTemplate} s vezanim parametrima, a lozinke se
+ * spremaju i provjeravaju kao BCrypt hash ({@link PasswordEncoder}).
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -45,6 +51,11 @@ public class AuthController {
         this.unknownAccountHash = encoder.encode(UUID.randomUUID().toString());
     }
 
+    /**
+     * Registracija: e-mail se sprema malim slovima, lozinka mora imati od 12 znakova do 72 bajta i sprema
+     * se kao BCrypt hash. Uloga je uvijek CUSTOMER jer {@link RegisterRequest} nema polje za ulogu, pa se
+     * poslani {@code role} zanemaruje. Jedinstveni indeks na {@code LOWER(email)} odbija postojeći e-mail (409).
+     */
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
@@ -61,6 +72,19 @@ public class AuthController {
         }
     }
 
+    /**
+     * Prijava u sesiju (zahtjev mora nositi CSRF token):
+     * <ol>
+     *   <li>račun se traži po e-mailu bez obzira na velika i mala slova;</li>
+     *   <li>BCrypt provjera izvodi se i za nepoznat e-mail, nad {@code unknownAccountHash}, pa vrijeme
+     *       odgovora ne otkriva koji su e-mailovi registrirani;</li>
+     *   <li>pogrešan e-mail i pogrešna lozinka daju istu poruku (401), a deaktiviran račun (403) otkriva
+     *       se tek uz ispravnu lozinku;</li>
+     *   <li>ID sesije se mijenja ({@code changeSessionId}) protiv session fixation napada, u sesiju se
+     *       sprema {@link SessionUser} s trenutnom {@code session_version}, a CSRF token se obnavlja.</li>
+     * </ol>
+     * Kolačić sesije ({@code JSESSIONID}) je HttpOnly i SameSite=Lax (postavke u application.yml).
+     */
     @PostMapping("/login")
     public AccountResponse login(@Valid @RequestBody LoginRequest input, HttpServletRequest request,
                                  HttpServletResponse response) {
@@ -97,6 +121,7 @@ public class AuthController {
         return account(principal.getName());
     }
 
+    /** Mijenja samo prikazno ime; ostala polja u tijelu (npr. {@code role}, {@code email}) se zanemaruju. */
     @PutMapping("/me")
     public AccountResponse updateProfile(Principal principal, @Valid @RequestBody ProfileRequest input) {
         jdbc.update("UPDATE app_users SET display_name = ?, updated_at = now() WHERE LOWER(email) = ?",
@@ -104,6 +129,11 @@ public class AuthController {
         return me(principal);
     }
 
+    /**
+     * Promjena lozinke: provjerava trenutnu lozinku, pravila za novu i da se nova razlikuje od stare.
+     * Povećanje {@code session_version} poništava sve ostale sesije tog računa (provjerava ih
+     * {@link AccountStatusFilter}). Trenutna sesija dobiva novi ID i novu verziju, pa korisnik ostaje prijavljen.
+     */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(Authentication actor, @Valid @RequestBody PasswordChangeRequest input,
@@ -129,6 +159,7 @@ public class AuthController {
         }
     }
 
+    /** Sprema SecurityContext s korisnikom u HTTP sesiju; sljedeći zahtjevi čitaju prijavu iz sesije. */
     private void signIn(SessionUser user, String role, HttpServletRequest request, HttpServletResponse response) {
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(user.authentication(role));
@@ -145,6 +176,7 @@ public class AuthController {
         );
     }
 
+    // JSON oblici zahtjeva i odgovora; ograničenja (@NotBlank, @Size, @Email) provjeravaju se zbog @Valid.
     public record RegisterRequest(@NotBlank @Email @Size(max = 254) String email,
                                   @NotBlank @Size(min = 12, max = 72) String password) {}
     public record LoginRequest(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 200) String password) {}

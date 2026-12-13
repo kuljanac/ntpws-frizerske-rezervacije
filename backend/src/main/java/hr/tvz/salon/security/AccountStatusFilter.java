@@ -16,6 +16,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * Re-reads the signed-in account on each request. A deactivated account, or one whose password
  * changed in another session, loses its session immediately; a changed role applies at once.
  * HTTP Basic requests do not need this because they are authenticated against the database each time.
+ *
+ * <p>Filtar se izvodi jednom po zahtjevu, odmah iza HTTP Basic filtra ({@code SecurityConfig}). Za
+ * korisnika prijavljenog sesijom ({@link SessionUser}) čita {@code role}, {@code active} i
+ * {@code session_version} iz baze. Ako račun više ne postoji, deaktiviran je ili se verzija razlikuje
+ * od one spremljene pri prijavi (lozinka je promijenjena), briše sigurnosni kontekst i poništava sesiju:
+ * zahtjev nastavlja kao anoniman, pa zaštićena ruta vraća 401. Ako se promijenila samo uloga, nova
+ * uloga sprema se u sesiju i vrijedi već za ovaj zahtjev.
  */
 final class AccountStatusFilter extends OncePerRequestFilter {
     private final JdbcTemplate jdbc;

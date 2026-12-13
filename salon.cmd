@@ -1,4 +1,22 @@
 @echo off
+rem Atelje: lokalno pokretanje na Windowsu. Dvoklik ili .\salon.cmd naredba (bez naredbe vrijedi sve).
+rem Ova datoteka namjerno nema hrvatskih dijakritickih znakova: cmd.exe uz UTF-8 kodnu stranicu
+rem pogresno cita retke s visebajtnim znakovima i izvodi dijelove komentara kao naredbe.
+rem Svaka naredba pokrece jednu skriptu iz mape scripts pomocu PowerShella 7 iz lokalnih alata:
+rem   sve        Start-All.ps1          izgradnja po potrebi, pokretanje svega, preglednik, pgAdmin i racuni
+rem   pokreni    Start-Local.ps1        pokretanje baze, backenda i frontenda
+rem   zaustavi   Stop-Local.ps1         zaustavljanje frontenda, backenda i baze
+rem   pripremi   Setup-Local.ps1        priprema alata i baza te ponovna izgradnja nakon promjene koda
+rem   provjeri   Test-Reservations.ps1  provjera rezervacija nad pokrenutom aplikacijom
+rem   testovi    Test-Backend.ps1       backend testovi na bazi salon_test
+rem   baza       Connect-Database.ps1   psql konzola baze salon
+rem   pgadmin    Open-PgAdmin.ps1       pgAdmin sa serverom baze salon
+rem   prijava    Show-LocalAccess.ps1   demo racuni i lozinke; lozinka administratora ide u medjuspremnik
+rem   demo       Import-DemoData.ps1    ponovno ucitavanje demo podataka
+rem   kalendar   Set-GoogleCalendar.ps1 unos Google OAuth podataka
+rem   scenariji  Test-Scenarios.ps1     obavezni testni scenariji nad pokrenutom aplikacijom
+rem Nakon naredbe sve prozor ceka pritisak tipke (pause), da se ispis moze procitati.
+rem Izlazni kod je izlazni kod pokrenute skripte; nepoznata naredba ispisuje popis naredbi i vraca 1.
 setlocal
 set "SALON_SHELL=%LOCALAPPDATA%\SalonRezervacije\tools\powershell\pwsh.exe"
 if not exist "%SALON_SHELL%" (

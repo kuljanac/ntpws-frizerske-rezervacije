@@ -7,6 +7,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Stanje sinkronizacije za administraciju ({@code GET /api/admin/calendar/status}, samo ADMIN prema
+ * {@code SecurityConfig}). Jednim upitom vraća je li integracija uključena, broj zapisa u redu, broj
+ * zapisa s barem jednim neuspjelim pokušajem, vrijeme zadnje uspješne sinkronizacije te zadnju pogrešku
+ * i njezino vrijeme. Radi i kad je integracija isključena.
+ */
 @RestController
 class CalendarStatusController {
     private final JdbcTemplate jdbc;

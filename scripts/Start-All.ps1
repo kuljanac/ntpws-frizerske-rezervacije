@@ -1,3 +1,6 @@
+# Zadana naredba (.\salon.cmd ili dvoklik na salon.cmd). Ako je kod noviji od izgrađenog jar-a ili
+# frontend/dist, zaustavlja aplikaciju i gradi je ponovno (Setup-Local.ps1). Zatim pokreće bazu, backend
+# i frontend, otvara pgAdmin i stranicu u pregledniku te ispisuje demo račune.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 
 function Get-NewestWrite([string[]] $Paths) {

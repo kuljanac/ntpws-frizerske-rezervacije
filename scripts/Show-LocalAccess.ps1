@@ -1,3 +1,5 @@
+# Ispisuje adresu stranice, pristup bazi i lokalne demo račune s lozinkama (.\salon.cmd prijava).
+# Uz -CopyPassword kopira i lozinku administratora u međuspremnik. Lozinke se čitaju iz settings.clixml.
 param([switch] $CopyPassword)
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 $settings = Get-LocalSettings

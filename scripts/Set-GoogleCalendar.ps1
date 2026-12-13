@@ -1,3 +1,6 @@
+# Unos Google OAuth podataka za kalendar salona (.\salon.cmd kalendar): ID kalendara, Client ID, Client
+# secret i refresh token; tajni podaci unose se skriveno. Uz -Disable briše te podatke i isključuje integraciju.
+# Promjena vrijedi nakon ponovnog pokretanja: .\salon.cmd zaustavi pa .\salon.cmd pokreni.
 param(
     [string] $CalendarId,
     [string] $ClientId,

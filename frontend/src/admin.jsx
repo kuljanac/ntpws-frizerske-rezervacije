@@ -1,3 +1,5 @@
+// Administracija (samo ADMIN): kartice za usluge, frizere, raspored i dodjele, odsutnosti, rezervacije,
+// korisnike i stanje Google Calendara. Svi pozivi idu na /api/admin, gdje poslužitelj provjerava ulogu.
 import { text } from './site-text.js'
 import { useState } from 'react'
 import { api, withQuery } from './api.js'
@@ -14,6 +16,7 @@ const tabs = () => [
 const weekdays = () => [text("admin.ponedjeljak"), text("admin.utorak"), text("admin.srijeda"), text("admin.cetvrtak"), text("admin.petak"), text("admin.subota"), text("admin.nedjelja")]
 const statuses = () => ({ PENDING: text("admin.na_cekanju"), CONFIRMED: text("admin.potvrdena"), CANCELLED: text("admin.otkazana"), COMPLETED: text("admin.dovrsena") })
 
+// Odabrana kartica prikazuje jedan panel; svaki panel sam dohvaća svoje podatke.
 export function AdminPage({ account }) {
   const [tab, setTab] = useState('services')
   return <div className="container page">
@@ -33,6 +36,8 @@ export function AdminPage({ account }) {
   </div>
 }
 
+// Zajednička kuka panela: mutate() šalje izmjenu na /api/admin, a povećanje revision osvježava popise.
+// data može biti funkcija, pa se pogreška pri pripremi tijela (npr. neispravno vrijeme) prikaže kao pogreška akcije.
 function useAdmin() {
   const [revision, setRevision] = useState(0)
   const [message, setMessage] = useState('')
@@ -58,6 +63,8 @@ function MutationFeedback({ state }) {
   </>
 }
 
+// Usluge (services) ili frizeri: dodavanje, uređivanje i deaktivacija. Isti obrazac služi za novi i postojeći
+// zapis; promjena key-a obrasca vraća ga u početno stanje nakon spremanja.
 function CatalogPanel({ services = false }) {
   const [editing, setEditing] = useState(null)
   const [formVersion, setFormVersion] = useState(0)
@@ -121,6 +128,7 @@ function CatalogPanel({ services = false }) {
   </section>
 }
 
+// Za odabranog frizera: dodjela usluga koje radi i radno vrijeme za svaki dan u tjednu.
 function SchedulePanel() {
   const [employeeId, setEmployeeId] = useState('')
   const [serviceId, setServiceId] = useState('')
@@ -195,6 +203,7 @@ function SchedulePanel() {
   </section>
 }
 
+// Odsutnosti frizera. Vrijeme iz polja datetime-local tumači se u zoni salona (salonDateTime u time.js).
 function AbsencePanel() {
   const [employeeId, setEmployeeId] = useState('')
   const state = useAdmin()
@@ -243,6 +252,7 @@ function AbsencePanel() {
   </section>
 }
 
+// Zadnjih 100 rezervacija s podacima klijenta, stanjem Google Calendara i otkazivanjem aktivnih.
 function BookingsPanel() {
   const state = useAdmin()
   const bookings = useQuery('/admin/bookings', { revision: state.revision })
@@ -275,6 +285,7 @@ function BookingsPanel() {
   </section>
 }
 
+// Stanje sinkronizacije jedne rezervacije: čeka u redu ili vrijeme sinkronizacije i poveznica na događaj.
 function CalendarState({ booking }) {
   if (booking.calendarPending) return <p className="muted">{text("admin.google_calendar_ceka_sinkronizaciju")}</p>
   if (!booking.calendarSyncedAt) return null
@@ -283,6 +294,8 @@ function CalendarState({ booking }) {
       {text("admin.otvori_dogadaj")}</a></>}</p>
 }
 
+// Korisnici: pretraga, filtri i straničenje, promjena uloge te aktivacija i deaktivacija. Vlastiti račun
+// nema kontrole, a poslužitelj bi takvu izmjenu ionako odbio (403).
 function UsersPanel({ ownId }) {
   const state = useAdmin()
   const [filters, setFilters] = useState({ q: '', role: '', active: '' })
@@ -343,6 +356,7 @@ function UsersPanel({ ownId }) {
   </section>
 }
 
+// Stanje reda za Google Calendar: zapisi na čekanju, ponovni pokušaji, zadnja uspješna sinkronizacija i zadnja pogreška.
 function CalendarPanel() {
   const [revision, setRevision] = useState(0)
   const status = useQuery('/admin/calendar/status', { revision })

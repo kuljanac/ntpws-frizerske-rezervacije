@@ -1,3 +1,5 @@
+// Vijesti: javni popis s filtrima i straničenjem, detalj vijesti, izdvojene vijesti na početnoj stranici
+// te CMS za urednike i administratore (vijesti, kategorije, objava, slike).
 import { text } from './site-text.js'
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -7,6 +9,7 @@ import { formatDate, formatDateTime } from './time.js'
 import { ArticleImageEditor, RichTextEditor } from './news-editor.jsx'
 import { ConfirmButton, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
 
+// Stanje filtara (pretraga, kategorija, status) i stranice; primjena novih filtara vraća na prvu stranicu.
 function useFilters() {
   const [values, setValues] = useState({ q: '', categoryId: '', published: '' })
   const [page, setPage] = useState(0)
@@ -72,6 +75,8 @@ export function LatestNews() {
   </section>
 }
 
+// Detalj objavljene vijesti. bodyHtml se ubacuje kao HTML (dangerouslySetInnerHTML) jer ga je poslužitelj
+// već očistio jsoupom (samo osnovne oznake bez atributa); starije vijesti bez HTML-a prikazuju običan tekst.
 export function NewsArticle() {
   const { id } = useParams()
   const article = useQuery('/news/' + encodeURIComponent(id))
@@ -92,6 +97,8 @@ export function NewsArticle() {
   </div>
 }
 
+// CMS stranica. Administrator ima kartice Vijesti i Kategorije, a urednik samo vijesti; koje vijesti
+// urednik vidi (samo vlastite) određuje poslužitelj.
 export function CmsPage({ isAdmin }) {
   const [tab, setTab] = useState('articles')
   const state = useCms()
@@ -108,6 +115,8 @@ export function CmsPage({ isAdmin }) {
   </div>
 }
 
+// Zajednička kuka CMS-a: mutate() šalje izmjenu na /api/cms, nakon uspjeha poziva after(), povećava
+// revision (popisi koji ga koriste dohvaćaju se ponovno) i prikazuje poruku o uspjehu.
 function useCms() {
   const action = useAction()
   const [revision, setRevision] = useState(0)
@@ -131,6 +140,8 @@ function Feedback({ state }) {
   </>
 }
 
+// Dodavanje, preimenovanje i brisanje kategorija (samo administrator). Kategorija s vijestima ne može se
+// obrisati: poslužitelj vraća 409 i poruka se prikazuje ispod obrasca.
 function CategoryEditor({ categories, state }) {
   const [editing, setEditing] = useState(null)
 
@@ -173,6 +184,12 @@ function CategoryEditor({ categories, state }) {
   </section>
 }
 
+/**
+ * Uređivanje vijesti u CMS-u: popis s filtrima, obrazac za novu ili postojeću vijest s uređivačem
+ * obogaćenog teksta, uređivanje slike te, samo za administratora, objava, povlačenje i brisanje.
+ * Šalje običan tekst (body) i HTML (bodyHtml) iz uređivača; poslužitelj HTML ponovno čisti.
+ * selected je 'new' za novu vijest, ID vijesti koja se uređuje ili null kad obrazac nije otvoren.
+ */
 function ArticleEditor({ isAdmin, categories }) {
   const filter = useFilters()
   const state = useCms()

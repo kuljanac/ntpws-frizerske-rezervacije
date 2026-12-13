@@ -1,7 +1,10 @@
+// Zajedničke komponente sučelja: stanje učitavanja i pogreške, polje obrasca s porukom provjere, gumb s
+// prozorom za potvrdu, odabir termina, straničenje i odabir frizera.
 import { text } from './site-text.js'
 import { cloneElement, useId, useRef, useState } from 'react'
 import { formatDate, formatTime } from './time.js'
 
+// Za rezultat useQuery prikazuje učitavanje, pogrešku ili poruku da nema rezultata; inače ništa.
 export function QueryFeedback({ query, empty, emptyMessage = text("ui.nema_rezultata") }) {
   if (query.loading) return <p className="muted" role="status">{text("ui.ucitavanje")}</p>
   if (query.error) return <ErrorMessage error={query.error} />
@@ -13,6 +16,12 @@ export function ErrorMessage({ error }) {
   return error ? <p className="notice error" role="alert">{error.message}</p> : null
 }
 
+/**
+ * Polje obrasca s oznakom i porukom ispod polja. Djetetu (input, select, textarea) dodaje id, aria-invalid
+ * i aria-describedby. Umjesto preglednikova oblačića (onInvalid + preventDefault) prikazuje poruku iz
+ * site_text i fokusira prvo neispravno polje u obrascu; poruka se osvježava dok korisnik ispravlja unos.
+ * Prop error služi za pogreške koje postavi komponenta (npr. provjera lozinke ili 409 s poslužitelja).
+ */
 export function Field({ label, children, error, hint }) {
   const id = useId()
   const [invalid, setInvalid] = useState('')
@@ -35,6 +44,7 @@ export function Field({ label, children, error, hint }) {
   </div>
 }
 
+// Prevodi stanje HTML5 provjere polja (element.validity) u poruku iz site_text.
 function validationText(element) {
   const { validity } = element
   if (validity.valueMissing) {
@@ -48,6 +58,8 @@ function validationText(element) {
   return text("ui.unesite_valjanu_vrijednost")
 }
 
+// Gumb koji umjesto window.confirm otvara modalni <dialog> s pitanjem i detaljem zapisa. onConfirm se
+// poziva tek nakon potvrde; Odustani ili klik izvan prozora zatvaraju ga bez akcije.
 export function ConfirmButton({ question, detail, onConfirm, className, disabled, children }) {
   const dialog = useRef(null)
   const titleId = useId()
@@ -71,6 +83,8 @@ export function ConfirmButton({ question, detail, onConfirm, className, disabled
   </>
 }
 
+// Slobodni termini (rezultat useQuery) kao gumbi; odabrani ima aria-pressed. Ako za dan nema termina,
+// nudi gumb za sljedeći dan (onNextDay). Koriste ga obrazac rezervacije i promjena termina.
 export function SlotPicker({ query, selected, onSelect, onNextDay }) {
   return (
     <fieldset className="slot-picker">
@@ -91,6 +105,7 @@ export function SlotPicker({ query, selected, onSelect, onNextDay }) {
   )
 }
 
+// Prethodna i sljedeća stranica; hasMore dolazi iz odgovora API-ja ({ items, hasMore }).
 export function Pagination({ page, hasMore, setPage }) {
   if (page === 0 && !hasMore) return null
   return <div className="pagination">
@@ -100,6 +115,7 @@ export function Pagination({ page, hasMore, setPage }) {
   </div>
 }
 
+// Padajući izbornik frizera; activeOnly skriva deaktivirane frizere (koristi se u administraciji).
 export function EmployeeSelect({ employees, value, onChange, activeOnly = false }) {
   return <Field label={text("ui.frizer")}>
     <select required value={value} onChange={(event) => onChange(event.target.value)}>

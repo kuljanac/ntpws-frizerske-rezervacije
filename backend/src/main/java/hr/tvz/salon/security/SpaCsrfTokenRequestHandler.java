@@ -12,6 +12,12 @@ import org.springframework.util.StringUtils;
 /**
  * React reads the XSRF-TOKEN cookie and returns it in the X-XSRF-TOKEN header.
  * Loading the token on every request keeps the cookie present after login and logout.
+ *
+ * <p>Spring Security 6 zadano "maskira" CSRF token (XOR s nasumičnim bajtovima, zaštita od BREACH
+ * napada), a React šalje neizmijenjenu vrijednost iz kolačića. Zato se vrijednost iz zaglavlja
+ * {@code X-XSRF-TOKEN} provjerava izravno ({@code plain}), a maskirani oblik prihvaća se samo kad
+ * zaglavlja nema ({@code xor}). Poziv {@code csrfToken.get()} u {@link #handle} učitava token pri
+ * svakom zahtjevu, pa se kolačić {@code XSRF-TOKEN} postavlja i nakon prijave i nakon odjave.
  */
 final class SpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
     private final CsrfTokenRequestHandler plain = new CsrfTokenRequestAttributeHandler();

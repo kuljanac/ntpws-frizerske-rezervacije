@@ -18,6 +18,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Javni REST API rezervacija: aktivne usluge, frizeri (po želji samo oni koji rade odabranu uslugu),
+ * slobodni termini za dan i nova rezervacija. Kontroler samo provjerava ulaz (Bean Validation,
+ * {@code @Valid} i {@code @Positive}) i prosljeđuje poziv {@link BookingService}-u, koji radi s bazom.
+ * Iznimke pretvara u JSON odgovor {@link ApiErrorHandler}. Sve rute su javne (vidi {@code SecurityConfig}).
+ */
 @RestController
 @Validated
 @RequestMapping("/api")

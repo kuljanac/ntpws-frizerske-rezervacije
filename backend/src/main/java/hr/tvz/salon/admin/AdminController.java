@@ -25,6 +25,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Izmjene kataloga, rasporeda i rezervacija u administraciji ({@code /api/admin/**}, samo ADMIN prema
+ * {@code SecurityConfig}); čitanje istih podataka je u {@link AdminCatalogController}. Upiti idu izravno
+ * kroz {@link JdbcTemplate}. Usluge i frizeri se ne brišu nego deaktiviraju ({@code active = FALSE}), pa
+ * postojeće rezervacije zadržavaju svoje podatke, a javni dio ih više ne nudi.
+ */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
@@ -93,6 +99,10 @@ public class AdminController {
         }
     }
 
+    /**
+     * Uklanja dodjelu usluge frizeru. Rezervacije upućuju na par (frizer, usluga) stranim ključem, pa se
+     * dodjela koja se koristi u rezervacijama ne može ukloniti (409).
+     */
     @DeleteMapping("/employees/{employeeId}/services/{serviceId}")
     public void unassignService(@PathVariable long employeeId, @PathVariable long serviceId) {
         try {
@@ -103,6 +113,10 @@ public class AdminController {
         }
     }
 
+    /**
+     * Radno vrijeme frizera za jedan dan u tjednu (1 = ponedjeljak … 7 = nedjelja). Postojeći zapis za taj
+     * dan se prepisuje ({@code ON CONFLICT ... DO UPDATE}), pa je PUT idempotentan.
+     */
     @PutMapping("/employees/{employeeId}/hours/{day}")
     public void setHours(@PathVariable long employeeId, @PathVariable int day,
                          @Valid @RequestBody HoursInput input) {
@@ -129,6 +143,10 @@ public class AdminController {
                     employeeId, day);
     }
 
+    /**
+     * Zadnjih 100 rezervacija po početku termina, s podacima klijenta i stanjem Google Calendara.
+     * {@code calendarPending} je true dok rezervacija čeka u redu {@code google_calendar_queue} (LEFT JOIN).
+     */
     @GetMapping("/bookings")
     public List<AdminBooking> bookings() {
         return jdbc.query(
@@ -146,6 +164,10 @@ public class AdminController {
         );
     }
 
+    /**
+     * Otkazuje samo aktivnu rezervaciju (PENDING ili CONFIRMED), inače 409. Promjena statusa preko okidača
+     * stavlja rezervaciju u red, a radnik zatim briše događaj iz Google Calendara.
+     */
     @PutMapping("/bookings/{id}/cancel")
     public void cancelBooking(@PathVariable long id) {
         int updated = jdbc.update(
@@ -162,6 +184,7 @@ public class AdminController {
         }
     }
 
+    // JSON oblici zahtjeva i odgovora; ograničenja se provjeravaju zbog @Valid (neispravno daje 400).
     public record ServiceInput(@NotBlank @Size(max = 160) String name,
                                @Size(max = 500) String description,
                                @Min(5) @Max(720) int durationMinutes,

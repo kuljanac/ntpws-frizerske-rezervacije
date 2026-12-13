@@ -21,6 +21,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Poslovna logika rezervacija: popis aktivnih usluga i frizera, izračun slobodnih termina, provjera
+ * termina i upis rezervacije u transakciji. Tok zahtjeva: {@link BookingController} (ili
+ * {@link BookingManagementService} za promjenu termina) → ovaj servis → PostgreSQL preko
+ * {@link JdbcTemplate} s vezanim parametrima.
+ *
+ * <p>Vremena se u bazi čuvaju kao {@code timestamptz} (trenutak u vremenu), a dan, radno vrijeme i
+ * termini računaju se u vremenskoj zoni salona ({@code salon.time-zone}, zadano Europe/Zagreb).
+ * Termini se nude u koracima od {@code salon.slot-interval-minutes} (zadano 15) minuta od početka
+ * radnog vremena.
+ */
 @Service
 public class BookingService {
 
@@ -70,6 +81,22 @@ public class BookingService {
         return availableSlots(employeeId, serviceId, date, null);
     }
 
+    /**
+     * Izračun slobodnih termina za frizera, uslugu i datum.
+     * <ol>
+     *   <li>Prošli datum ili dan kad frizer ne radi daju prazan popis; usluga koju frizer ne radi daje 404.</li>
+     *   <li>Zauzeto je sve što se preklapa s aktivnim rezervacijama (PENDING, CONFIRMED) i odsutnostima
+     *       frizera tog dana. {@code excludedId} izostavlja rezervaciju koja se upravo premješta, da ne
+     *       blokira sama sebe; za novu rezervaciju je {@code null}.</li>
+     *   <li>Kandidati kreću od početka radnog vremena u koracima od {@code slotInterval} minuta, dok
+     *       cijela usluga stane do kraja radnog vremena.</li>
+     *   <li>Preskaču se: lokalna vremena koja ne postoje zbog prelaska na ljetno vrijeme, termini čiji je
+     *       početak već prošao, termini koji bi završili sljedeći dan ili nakon kraja radnog vremena te
+     *       termini koji se preklapaju sa zauzetim intervalom.</li>
+     * </ol>
+     * Preklapanje se gleda kao poluotvoreni interval [početak, kraj): 10:00–10:30 ne smeta terminu
+     * 10:30–11:00, isto kao exclusion constraint u bazi.
+     */
     List<SlotResponse> availableSlots(long employeeId, long serviceId, LocalDate date, Long excludedId) {
         if (date.isBefore(LocalDate.now(clock.withZone(zone)))) {
             return List.of();
@@ -84,6 +111,8 @@ public class BookingService {
         Instant dayStart = date.atStartOfDay(zone).toInstant();
         Instant dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant();
 
+        // "id IS DISTINCT FROM ?" radi i kad je excludedId null (tada se ne izostavlja nijedan redak),
+        // za razliku od "id <> ?", koji bi s null vrijednošću odbacio sve retke.
         List<Interval> occupied = jdbc.query(
             "SELECT starts_at, ends_at FROM appointments " +
             "WHERE employee_id = ? AND status IN ('PENDING','CONFIRMED') " +
@@ -132,6 +161,21 @@ public class BookingService {
         return slots;
     }
 
+    /**
+     * Upis nove rezervacije u jednoj transakciji ({@code @Transactional}):
+     * <ol>
+     *   <li>zaključava redak frizera ({@link #lockEmployee}), pa se rezervacije istog frizera obrađuju
+     *       jedna za drugom;</li>
+     *   <li>ponovno provjerava termin na poslužitelju ({@link #validateSlot}), neovisno o tome što je
+     *       preglednik prikazao;</li>
+     *   <li>generira privatni token za upravljanje ({@link BookingToken}); u bazu ide samo njegov SHA-256
+     *       sažetak, a poveznica vrijedi do početka termina, najdulje 7 dana od rezervacije;</li>
+     *   <li>sprema rezervaciju sa statusom CONFIRMED. Okidač u bazi u istoj transakciji stavlja je u red
+     *       {@code google_calendar_queue}.</li>
+     * </ol>
+     * Ako se ipak pojavi preklapanje, exclusion constraint u bazi odbija upis, a
+     * {@link #bookingWriteError} to pretvara u 409. Token se u čitljivom obliku vraća samo u ovom odgovoru.
+     */
     @Transactional
     public BookingResponse book(BookingRequest request) {
         lockEmployee(request.employeeId());
@@ -157,6 +201,12 @@ public class BookingService {
         }
     }
 
+    /**
+     * {@code SELECT ... FOR UPDATE} nad retkom frizera drži zaključavanje do kraja transakcije. Isti redak
+     * zaključavaju nova rezervacija, promjena termina i unos odsutnosti ({@code AdminAbsenceController}),
+     * pa se njihove provjere i upisi za istog frizera ne mogu ispreplesti. Druga transakcija čeka dok
+     * prva ne završi. Neaktivan ili nepostojeći frizer daje 404.
+     */
     void lockEmployee(long employeeId) {
         // Serialise reservations for the same employee, even across distinct time slots.
         Boolean active = jdbc.query(
@@ -169,6 +219,13 @@ public class BookingService {
         }
     }
 
+    /**
+     * Provjera termina na poslužitelju prije upisa ili promjene; vraća kraj termina. Inače baca
+     * {@link BookingException}: 404 ako frizer ne radi tu uslugu; 400 ako termin nije u budućnosti,
+     * ne završava isti dan, izlazi iz radnog vremena ili ne počinje u koraku od {@code slotInterval}
+     * minuta od početka radnog vremena; 409 ako je frizer odsutan ili se termin preklapa s aktivnom
+     * rezervacijom. {@code excludedId} izostavlja rezervaciju koja se premješta.
+     */
     Instant validateSlot(long employeeId, long serviceId, Instant start, Long excludedId) {
         int duration = requireDuration(employeeId, serviceId);
         Instant end = start.plus(duration, ChronoUnit.MINUTES);
@@ -212,6 +269,12 @@ public class BookingService {
         return end;
     }
 
+    /**
+     * Prevodi pogrešku upisa. SQLSTATE 23P01 (exclusion_violation) znači da je constraint
+     * {@code no_overlapping_active_appointments} odbio preklapajući termin istog frizera, pa klijent
+     * dobiva 409. Uzrok se traži kroz cijeli lanac iznimki jer ga Spring omata u {@link DataAccessException}.
+     * Ostale pogreške baze idu dalje i završavaju kao 500.
+     */
     RuntimeException bookingWriteError(DataAccessException ex) {
         Throwable cause = ex;
         while (cause != null) {
@@ -223,6 +286,7 @@ public class BookingService {
         return ex;
     }
 
+    /** Trajanje usluge u minutama, ali samo ako je usluga aktivna i dodijeljena aktivnom frizeru; inače 404. */
     private int requireDuration(long employeeId, long serviceId) {
         List<Integer> durations = jdbc.query(
             "SELECT s.duration_minutes FROM services s " +
@@ -237,6 +301,7 @@ public class BookingService {
         return durations.get(0);
     }
 
+    /** Radno vrijeme frizera za dan u tjednu (ISO: 1 = ponedjeljak, 7 = nedjelja) ili null ako taj dan ne radi. */
     private Hours workingHours(long employeeId, LocalDate date) {
         List<Hours> hours = jdbc.query(
             "SELECT start_time, end_time FROM working_hours WHERE employee_id = ? AND iso_day = ?",
@@ -250,6 +315,7 @@ public class BookingService {
     private record Hours(LocalTime start, LocalTime end) {}
     private record Interval(Instant start, Instant end) {}
 
+    // JSON oblici javnog kataloga: GET /api/services i GET /api/employees.
     public record ServiceDto(Long id, String name, String description, int durationMinutes,
                              java.math.BigDecimal priceEur) {}
     public record EmployeeDto(Long id, String displayName) {}

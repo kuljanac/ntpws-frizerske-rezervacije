@@ -1,3 +1,5 @@
+// Javni dio rezervacija: početna stranica (usluge, frizeri, novosti), obrazac za rezervaciju, potvrda s
+// privatnom poveznicom i stranica Moja rezervacija za promjenu ili otkazivanje termina bez računa.
 import { text } from './site-text.js'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -8,6 +10,7 @@ import { formatDateTime, formatPrice, formatTime, nextDay, salonDate, today } fr
 import { ConfirmButton, EmployeeSelect, ErrorMessage, Field, QueryFeedback, SlotPicker } from './ui.jsx'
 import salon from './assets/salon.webp'
 
+// Početna stranica. Odabrana usluga čuva se ovdje da poveznica na kartici usluge odmah popuni obrazac.
 export function HomePage({ email }) {
   const services = useQuery('/services')
   const team = useQuery('/employees')
@@ -56,6 +59,12 @@ export function HomePage({ email }) {
   </>
 }
 
+/**
+ * Obrazac rezervacije: usluga, zatim frizer koji je radi, datum, slobodan termin i podaci klijenta.
+ * Odabrani frizer i termin vrijede samo za uslugu i upit uz koje su odabrani, pa promjena usluge ili
+ * datuma poništava stari odabir. Ako poslužitelj odbije rezervaciju (409 zauzet termin, 400 ili 404),
+ * odabir se briše, a termini se dohvaćaju ponovno (revision + 1). E-mail prijavljenog korisnika je predložen.
+ */
 function BookingForm({ services, serviceId, setServiceId, email }) {
   const [employee, setEmployee] = useState({ id: '', service: '' })
   const [date, setDate] = useState(today)
@@ -136,6 +145,8 @@ function BookingForm({ services, serviceId, setServiceId, email }) {
   </form>
 }
 
+// Potvrda s privatnom poveznicom. Token je u dijelu adrese iza znaka # (fragment), koji preglednik ne šalje
+// poslužitelju. Kopiranje koristi međuspremnik, a ako on nije dostupan, označi tekst poveznice.
 function BookingConfirmation({ booking, reset }) {
   const [copied, setCopied] = useState(false)
   const panel = useRef(null)
@@ -172,6 +183,8 @@ function BookingConfirmation({ booking, reset }) {
   </div>
 }
 
+// Stranica Moja rezervacija. Token čita iz fragmenta adrese (#token=…) ili iz zalijepljene poveznice, a
+// fragment zatim uklanja iz adresne trake (navigate s replace: true), pa token ne ostaje vidljiv u adresi.
 export function ManageBooking() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -204,6 +217,11 @@ export function ManageBooking() {
   </div>
 }
 
+/**
+ * Detalji rezervacije dohvaćeni tokenom (POST /bookings/manage, token u tijelu) te promjena termina i
+ * otkazivanje. Novi termini nude se od datuma rezervacije, ili od danas ako je taj datum prošao. Nakon
+ * pokušaja promjene termini se osvježavaju (revision), a otkazivanje traži potvrdu (ConfirmButton).
+ */
 function ManageDetails({ token, reset }) {
   const [chosenDate, setDate] = useState(null)
   const [start, setStart] = useState('')

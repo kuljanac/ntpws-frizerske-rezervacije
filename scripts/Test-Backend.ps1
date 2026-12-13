@@ -1,3 +1,5 @@
+# Backend testovi (.\salon.cmd testovi): mvn test nad zasebnom bazom salon_test, bez demo računa i s
+# isključenim Google Calendarom. Pokreće PostgreSQL ako ne radi; aplikacija ne mora biti pokrenuta.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 Start-LocalPostgres

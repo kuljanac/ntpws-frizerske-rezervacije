@@ -11,6 +11,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 /**
  * Creates the administrator and, for local demonstrations, an editor and a registered customer.
  * Credentials come from process variables only; existing accounts are never overwritten.
+ *
+ * <p>Izvodi se jednom pri pokretanju aplikacije ({@link ApplicationRunner}), nakon Flyway migracija.
+ * Podaci dolaze iz varijabli {@code SALON_ADMIN_EMAIL} i {@code SALON_ADMIN_PASSWORD} te istih za
+ * {@code SALON_EDITOR_} i {@code SALON_USER_}; lokalno ih postavlja {@code scripts/Local-Environment.ps1}.
+ * Prazan par se preskače, a nepotpun par ili neispravna lozinka zaustavljaju pokretanje.
+ * {@code ON CONFLICT DO NOTHING} ostavlja postojeći račun netaknutim.
  */
 @Configuration
 public class AdminBootstrap {

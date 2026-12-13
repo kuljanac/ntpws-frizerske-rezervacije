@@ -28,6 +28,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * CMS API ({@code /api/cms/**}) za urednike i administratore: kategorije, vijesti (nacrti i objavljene)
+ * i slike vijesti. Tko smije pozvati koju rutu određuje {@code SecurityConfig} (objava i brisanje vijesti
+ * te izmjene kategorija samo za ADMIN), a vlasništvo pojedine vijesti provjerava {@link NewsService} preko parametra
+ * {@code owner}.
+ */
 @RestController
 @RequestMapping("/api/cms")
 class CmsController {
@@ -107,6 +113,7 @@ class CmsController {
     public void saveImage(@PathVariable @Positive long id, @RequestParam("file") MultipartFile file,
                           @RequestParam @NotBlank @Size(max = 160) String altText, Authentication actor) {
         String owner = owner(actor);
+        // Prvo provjera postoji li vijest i smije li je korisnik mijenjati (404), tek zatim obrada slike.
         news.article(id, false, owner);
         news.saveImage(id, owner, NewsImage.read(file, altText));
     }
@@ -117,11 +124,13 @@ class CmsController {
         news.deleteImage(id, owner(actor));
     }
 
+    /** Administrator ({@code ROLE_ADMIN}) dobiva {@code null} i vidi sve vijesti; urednik svoj e-mail i samo svoje vijesti. */
     private static String owner(Authentication actor) {
         boolean admin = actor.getAuthorities().stream().anyMatch(role -> role.getAuthority().equals("ROLE_ADMIN"));
         return admin ? null : actor.getName();
     }
 
+    // Tijela zahtjeva za kategoriju i objavu vijesti.
     record CategoryInput(@NotBlank @Size(max = 100) String name) {}
     record Publication(@NotNull Boolean published) {}
 }
