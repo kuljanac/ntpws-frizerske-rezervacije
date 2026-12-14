@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Javni API vijesti ({@code /api/news}): popis s pretragom, filtrom kategorije i straničenjem (1 do 20
+ * vijesti po stranici), kategorije s objavljenim vijestima, detalj i slika. Uvijek prikazuje samo
+ * objavljene vijesti; nacrt se ponaša kao nepostojeći (404). Upite izvodi {@link NewsService}.
+ */
 @RestController
 @RequestMapping("/api/news")
 class PublicNewsController {

@@ -1,3 +1,5 @@
+# Ponovno učitava demo podatke iz docs/demo_seed.sql u bazu salon (.\salon.cmd demo).
+# Postojeće zapise ne mijenja ni ne duplicira.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 Start-LocalPostgres

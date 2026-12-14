@@ -1,3 +1,4 @@
+// Prijava i registracija (ista komponenta, prop register) te provjera lozinke koju koristi i promjena lozinke.
 import { text } from './site-text.js'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
@@ -15,6 +16,9 @@ export function passwordError(password, { requireLength = true } = {}) {
   return null
 }
 
+// Stranica za prijavu ili registraciju. Polja se provjeravaju prije slanja (noValidate isključuje oblačiće
+// preglednika), a uspješna registracija odmah i prijavljuje korisnika. Već prijavljenog korisnika
+// preusmjerava: administratora u /admin, urednika u /cms, a ostale na početnu stranicu.
 export function AuthPage({ register, session, setSession }) {
   const action = useAction()
   const [fieldErrors, setFieldErrors] = useState({})

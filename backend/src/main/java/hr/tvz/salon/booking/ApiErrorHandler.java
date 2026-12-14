@@ -25,6 +25,13 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /**
  * Every API error has the same JSON shape: {status, message, timestamp}. Messages come from
  * site_text, so a response never contains SQL, stack traces or internal paths.
+ *
+ * <p>Globalni rukovatelj iznimkama ({@code @RestControllerAdvice}) za sve kontrolere: iznimka koja
+ * izađe iz kontrolera ili servisa završava ovdje i postaje JSON odgovor. {@link BookingException} nosi
+ * vlastiti status i ključ poruke; neispravan JSON, parametar ili polje daju 400, prevelika slika 413,
+ * nepostojeća ruta 404, nepodržana metoda 405, nepodržan Content-Type 415, a sve ostalo 500 s općom
+ * porukom. Metodu {@link #body} koristi i {@code SecurityConfig} za odgovore 401 i 403, pa i oni imaju
+ * isti oblik.
  */
 @RestControllerAdvice
 public class ApiErrorHandler {
@@ -73,6 +80,10 @@ public class ApiErrorHandler {
         return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "error.neispravan_format_zahtjeva");
     }
 
+    /**
+     * Sve što nije obrađeno iznad. Iznimke koje Spring već označava 4xx statusom ({@link ErrorResponse})
+     * zadržavaju taj status uz opću poruku; ostale se zapisuju u log poslužitelja, a klijent dobiva 500.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> unexpected(Exception ex) {
         if (ex instanceof ErrorResponse response && response.getStatusCode().is4xxClientError()) {
@@ -91,6 +102,10 @@ public class ApiErrorHandler {
         return ResponseEntity.status(status).body(body(status, messageKey));
     }
 
+    /**
+     * Prevodi ključ poruke u tekst iz tablice {@code site_text}. Ako ključa nema ili baza nije dostupna,
+     * vraća null; status odgovora ostaje isti, a frontend tada prikazuje svoju poruku za taj status.
+     */
     private String resolveMessage(String messageKey) {
         try {
             return jdbc.queryForObject("SELECT text_value FROM site_text WHERE text_key = ?",
@@ -100,5 +115,6 @@ public class ApiErrorHandler {
         }
     }
 
+    /** Jedinstveni JSON oblik svake pogreške: {@code {status, message, timestamp}}. */
     public record ApiError(int status, String message, Instant timestamp) {}
 }

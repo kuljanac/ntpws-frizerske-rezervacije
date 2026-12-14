@@ -1,3 +1,6 @@
+# Pokreće PostgreSQL, backend (java -jar) i frontend (vite preview) kao skrivene procese (.\salon.cmd pokreni).
+# Pokrenute procese zapisuje u processes.json da ih Stop-Local.ps1 može zaustaviti; izlaz ide u mapu logs.
+# Tajne predaje backendu kao varijable procesa i odmah ih briše iz ove sesije. Praznu bazu puni demo podacima.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 if (!(Test-Path -LiteralPath $script:SettingsFile)) {
     & (Join-Path $PSScriptRoot 'Setup-Local.ps1')

@@ -1,3 +1,6 @@
+# Provjera rezervacija nad pokrenutom aplikacijom i stvarnom bazom salon (.\salon.cmd provjeri): rezervacija,
+# odbijanje istog termina (409), promjena termina, otkazivanje i istekla poveznica (410), uz provjeru u bazi.
+# Aplikacija mora biti pokrenuta. Probni zapisi ostaju u bazi kao otkazani.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 $settings = Get-LocalSettings

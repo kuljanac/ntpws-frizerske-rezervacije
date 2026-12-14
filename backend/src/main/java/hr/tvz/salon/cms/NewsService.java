@@ -21,11 +21,21 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Vijesti i kategorije: SQL upiti za javni dio ({@link PublicNewsController}) i CMS ({@link CmsController}),
+ * sanitizacija HTML-a iz uređivača i spremanje slika. Koristi {@link NamedParameterJdbcTemplate} s
+ * imenovanim parametrima ({@code :ime}). Parametar {@code owner} je e-mail urednika, koji vidi i mijenja
+ * samo svoje vijesti, ili {@code null} za administratora, koji vidi sve. Tuđa vijest za urednika izgleda
+ * kao nepostojeća (404), pa se ne otkriva ni da postoji.
+ */
 @Service
 class NewsService {
     private static final int PAGE_SIZE = 20;
+    // Dopuštene su samo ove oznake i to bez ijednog atributa; sve ostalo (npr. script, img, a, style,
+    // onclick) jsoup uklanja prije spremanja.
     private static final Safelist ARTICLE_TAGS = new Safelist()
         .addTags("p", "br", "div", "b", "strong", "i", "em", "ul", "ol", "li", "h2", "h3", "blockquote");
+    // Uvjet vlasništva koji se dodaje upitima: s owner = null nema ograničenja, inače samo vijesti tog autora.
     private static final String OWNED = """
         AND (CAST(:owner AS text) IS NULL OR a.author_id =
             (SELECT id FROM app_users WHERE lower(email) = lower(:owner)))
@@ -59,6 +69,18 @@ class NewsService {
         return articles(query, categoryId, page, PAGE_SIZE, published, owner);
     }
 
+    /**
+     * Popis vijesti s filtrima i straničenjem.
+     * <ul>
+     *   <li>{@code CAST(:x AS tip) IS NULL OR ...} isključuje filtar kad parametar nije zadan; CAST daje
+     *       parametru tip jer PostgreSQL inače ne zna tip null vrijednosti.</li>
+     *   <li>Pretraga koristi {@code strpos} nad malim slovima, pa {@code %} i {@code _} iz upita nemaju
+     *       posebno značenje kao kod {@code LIKE}.</li>
+     *   <li>Uz {@code published = true} redoslijed je po datumu objave, inače po zadnjoj izmjeni.</li>
+     *   <li>Dohvaća se jedan redak više od veličine stranice: ako on postoji, {@code hasMore} je true,
+     *       bez dodatnog {@code COUNT} upita.</li>
+     * </ul>
+     */
     Page articles(String query, Long categoryId, int page, int size, Boolean published, String owner) {
         String sql = "SELECT " + CARD_COLUMNS + FROM_ARTICLES + """
             WHERE (CAST(:category AS bigint) IS NULL OR a.category_id = :category)
@@ -78,6 +100,7 @@ class NewsService {
         return new Page(articles.subList(0, Math.min(size, articles.size())), articles.size() > size);
     }
 
+    /** Detalj vijesti. S {@code publicOnly = true} nacrt daje 404, kao i tuđa vijest za urednika. */
     Article article(long id, boolean publicOnly, String owner) {
         String sql = "SELECT " + CARD_COLUMNS + ", a.body, a.body_html, " +
             "(SELECT alt_text FROM news_images i WHERE i.article_id = a.id) AS image_alt " +
@@ -113,6 +136,7 @@ class NewsService {
         }
     }
 
+    /** Strani ključ iz {@code news_articles} ne da obrisati kategoriju koja ima vijesti; to postaje 409. */
     void deleteCategory(long id) {
         try {
             requireUpdated(jdbc.update("DELETE FROM news_categories WHERE id = :id", id(id)),
@@ -122,6 +146,11 @@ class NewsService {
         }
     }
 
+    /**
+     * Nova vijest uvijek je nacrt ({@code published_at} ostaje prazan). Autor je prijavljeni korisnik:
+     * {@code INSERT ... SELECT} uzima njegov ID iz {@code app_users} po e-mailu. Nepostojeća kategorija
+     * (strani ključ) daje 404.
+     */
     Created createArticle(ArticleInput input, String authorEmail) {
         try {
             return new Created(jdbc.queryForObject("""
@@ -146,6 +175,11 @@ class NewsService {
         }
     }
 
+    /**
+     * Objava ili povlačenje (samo ADMIN). Objava postavlja {@code published_at} na sadašnji trenutak, a već
+     * objavljena vijest zadržava svoj datum; povlačenje ga briše i vijest ponovno postaje nacrt.
+     * {@code updated_at} mijenja se samo kad se stanje stvarno promijeni.
+     */
     void setPublication(long id, boolean published) {
         requireUpdated(jdbc.update("""
             UPDATE news_articles
@@ -172,6 +206,10 @@ class NewsService {
             .stream().findFirst().orElseThrow(() -> new BookingException(HttpStatus.NOT_FOUND, "error.slika_nije_pronadena"));
     }
 
+    /**
+     * U jednoj transakciji provjerava vlasništvo (i bilježi izmjenu vijesti) te sprema sliku. Vijest ima
+     * najviše jednu sliku, pa nova zamjenjuje staru ({@code ON CONFLICT (article_id) DO UPDATE}).
+     */
     @Transactional
     public void saveImage(long id, String owner, NewsImage image) {
         touchArticle(id, owner);
@@ -189,6 +227,7 @@ class NewsService {
         jdbc.update("DELETE FROM news_images WHERE article_id = :id", id(id));
     }
 
+    /** Osvježava {@code updated_at} vijesti; ako vijest ne postoji ili nije korisnikova, baca 404. */
     private void touchArticle(long id, String owner) {
         requireUpdated(jdbc.update("UPDATE news_articles a SET updated_at = now() WHERE a.id = :id " + OWNED,
             id(id).addValue("owner", owner)), "error.vijest_nije_pronadena");
@@ -198,6 +237,11 @@ class NewsService {
         return new MapSqlParameterSource("id", id);
     }
 
+    /**
+     * Priprema polja vijesti za upis. HTML iz uređivača čisti jsoup prema {@code ARTICLE_TAGS}, a običan
+     * tekst ({@code body}, za pretragu i prikaz bez HTML-a) izvodi se iz već očišćenog HTML-a. Bez HTML-a
+     * koristi se poslani običan tekst. Prazan tekst ili više od 20 000 znakova daje 400.
+     */
     private static MapSqlParameterSource fields(ArticleInput input) {
         String html = input.bodyHtml() == null ? null : Jsoup.clean(input.bodyHtml(), ARTICLE_TAGS);
         String text = html == null ? input.body().strip() : Jsoup.parseBodyFragment(html).body().text().strip();
@@ -224,6 +268,7 @@ class NewsService {
         }
     }
 
+    // JSON oblici: kartica vijesti za popise (Card), detalj (Article), stranica popisa (Page) i ulaz iz CMS-a.
     record Category(long id, String name) {}
     record Created(long id) {}
     record Card(long id, String title, String summary, Category category, String author, Instant createdAt,

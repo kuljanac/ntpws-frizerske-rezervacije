@@ -12,6 +12,12 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+/**
+ * HTTP klijent za Google Calendar API v3 i OAuth 2.0 (Spring {@link RestClient}). Pristupni token dobiva
+ * iz refresh tokena i pamti ga dok ne istekne. Događaj sadrži samo „Rezervacija #broj” i vrijeme, bez
+ * imena, e-maila ili telefona klijenta. Svaka pogreška (HTTP status, istek vremena, neočekivan odgovor)
+ * baca se dalje, a {@link CalendarSyncWorker} je bilježi i pokušava ponovno.
+ */
 class GoogleCalendarClient {
     private static final String TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final String EVENTS = "https://www.googleapis.com/calendar/v3/calendars/{calendarId}/events";
@@ -39,6 +45,8 @@ class GoogleCalendarClient {
         }
     }
 
+    // Aktivna rezervacija: kreiranje ili izmjena događaja; otkazana: brisanje. Na odgovor 401 (npr. opozvan
+    // pristupni token) zapamćeni token proglašava se isteklim, pa sljedeći pokušaj prvo traži novi.
     /** Returns the event's Google Calendar link, or null after the event was removed. */
     String sync(long bookingId, String eventId, Instant start, Instant end, boolean active) {
         String token = bearer();
@@ -56,6 +64,10 @@ class GoogleCalendarClient {
         }
     }
 
+    /**
+     * Idempotentan upis događaja: prvo PUT na poznati ID (izmjena postojećeg događaja). Ako Google odgovori
+     * 404 ili 410, događaj još ne postoji, pa se kreira POST-om s istim ID-om.
+     */
     private String upsert(long bookingId, String eventId, Instant start, Instant end, String token) {
         var event = Map.of("id", eventId, "summary", "Rezervacija #" + bookingId,
             "start", calendarTime(start), "end", calendarTime(end));
@@ -74,6 +86,8 @@ class GoogleCalendarClient {
         }
     }
 
+    // Odgovor se prihvaća samo ako sadrži ID koji smo poslali; inače iznimka i zapis ostaje u redu.
+    // Poveznica (htmlLink) zadržava se samo ako je https i ima najviše 500 znakova, kao i stupac u bazi.
     /** Validates the response and keeps only an https link, which the admin UI renders as an anchor. */
     private static String link(EventResult result, String expected) {
         if (result == null || !expected.equals(result.id())) {
@@ -83,6 +97,7 @@ class GoogleCalendarClient {
         return link != null && link.startsWith("https://") && link.length() <= 500 ? link : null;
     }
 
+    /** Brisanje događaja. Odgovor 404 ili 410 znači da događaja već nema, pa se to smatra uspjehom. */
     private void remove(String eventId, String token) {
         try {
             http.delete().uri(EVENTS + "/{eventId}", calendarId, eventId)
@@ -103,6 +118,11 @@ class GoogleCalendarClient {
             "timeZone", zone.getId());
     }
 
+    /**
+     * Vraća važeći OAuth pristupni token. Novi traži od {@code oauth2.googleapis.com/token}
+     * ({@code grant_type=refresh_token}) tek kad zapamćeni istječe; zamjena počinje 30 s prije isteka.
+     * Odgovor bez tokena ili trajanja smatra se pogreškom.
+     */
     private String bearer() {
         Instant now = clock.instant();
         if (!now.isBefore(refreshAt)) {

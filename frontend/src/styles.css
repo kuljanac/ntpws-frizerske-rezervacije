@@ -77,6 +77,7 @@ fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
 
 .panel { border: 1px solid var(--line); border-radius: .42rem; background: var(--surface); padding: clamp(1rem, 2.4vw, 1.65rem); min-width: 0; }
 .form-grid { display: grid; gap: 1rem; align-items: end; }
+.form-grid:has(.field-error) { align-items: start; }
 .columns-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .columns-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
@@ -147,6 +148,15 @@ textarea { resize: vertical; min-height: 5rem; }
 .badge.off { color: #8c2739; border-color: #d3a8a9; background: #f9e8e8; }
 .user-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
 .user-controls .field { min-width: 9.5rem; }
+.confirm-dialog { width: min(28rem, calc(100% - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: .42rem;
+  background: var(--surface); color: var(--ink); box-shadow: 0 1.5rem 3.5rem rgb(37 32 25 / .28); }
+.confirm-dialog::backdrop { background: rgb(37 32 25 / .45); }
+.confirm-dialog > .stack { padding: 1.5rem; }
+.confirm-dialog h2 { font-size: 2rem; }
+.confirm-dialog .actions { justify-content: flex-end; margin-top: .4rem; }
+.confirm-dialog .button.danger { color: #fff; background: #8c2739; border-color: #8c2739; }
+.confirm-dialog .button.danger:hover:not(:disabled) { color: #fff; background: #6e1c28; }
+.slot-picker > .button { margin-block: .55rem; }
 
 @media (max-width: 800px) {
   .container { width: calc(100% - 2rem); }

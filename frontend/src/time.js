@@ -1,3 +1,5 @@
+// Rad s vremenom u zoni salona (Europe/Zagreb), neovisno o zoni preglednika: današnji datum, pretvorba
+// lokalnog datuma i vremena u ISO zapis s pomakom te formatiranje za prikaz (hr-HR). Koristi Luxon.
 import { text } from './site-text.js'
 import { DateTime } from 'luxon'
 
@@ -7,6 +9,16 @@ export function today() {
   return DateTime.now().setZone(salonZone).toISODate()
 }
 
+export function salonDate(instant) {
+  return DateTime.fromISO(instant).setZone(salonZone).toISODate()
+}
+
+export function nextDay(date) {
+  return DateTime.fromISO(date).plus({ days: 1 }).toISODate()
+}
+
+// Vrijednost polja datetime-local (npr. 2026-12-15T10:00) tumači u zoni salona i vraća ISO s pomakom.
+// Odbija vrijeme koje ne postoji (prelazak na ljetno vrijeme) i dvoznačno vrijeme (povratak na zimsko).
 export function salonDateTime(value) {
   const local = DateTime.fromISO(value, { zone: salonZone })
   if (!local.isValid || local.toFormat("yyyy-MM-dd'T'HH:mm") !== value) {

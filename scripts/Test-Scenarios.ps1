@@ -1,5 +1,6 @@
 # Obavezni testni scenariji iz uputa (tocka 13) nad pokrenutom aplikacijom i stvarnom bazom.
 # Ispisuje tablicu s ocekivanim i dobivenim rezultatom; izlazni kod je 1 ako neki scenarij ne prode.
+# Pokreće se naredbom .\salon.cmd scenariji dok aplikacija radi; stvara testne zapise s nasumičnim sufiksom.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 $settings = Get-LocalSettings

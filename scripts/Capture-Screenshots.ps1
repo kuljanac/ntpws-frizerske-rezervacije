@@ -1,3 +1,5 @@
+# Ponovno snima zaslone u docs/screenshots skriptom frontend/scripts/screenshots.mjs (Playwright, Chromium).
+# Aplikacija mora biti pokrenuta. Demo računi predaju se skripti kao varijable okoline, a lozinke se zatim brišu.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 $settings = Get-LocalSettings

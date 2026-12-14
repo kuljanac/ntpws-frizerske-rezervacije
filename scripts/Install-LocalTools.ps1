@@ -1,3 +1,6 @@
+# Preuzima prijenosne alate u %LOCALAPPDATA%\SalonRezervacije\tools: PostgreSQL 17 (s pgAdminom), Javu 17,
+# Maven 3.9.11, Node.js 24 i PowerShell 7, uz provjeru kontrolnog zbroja svake arhive.
+# Već preuzete alate preskače. Poziva ga Setup-Local.ps1, pa ga nije potrebno pokretati zasebno.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 New-Item -ItemType Directory -Force $script:ToolsRoot | Out-Null
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

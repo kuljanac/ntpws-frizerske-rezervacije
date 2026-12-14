@@ -2,7 +2,7 @@
 
 Prije obrane:
 
-1. `.\salon.cmd pokreni` i `.\salon.cmd prijava` za demo račune.
+1. Dvoklik na `salon.cmd` (ili `.\salon.cmd`): pokreće sve, otvara stranicu i pgAdmin te ispisuje demo račune.
 2. Ako je refresh token stariji od 7 dana (Google aplikacija u načinu Testing), izdaj novi i spremi ga naredbom `.\salon.cmd kalendar`, pa ponovno pokreni aplikaciju.
 3. Otvori Google Calendar testnog kalendara u drugoj kartici.
 4. Kontrolno pokreni `.\salon.cmd scenariji`; mora završiti s 0 neuspjelih.
@@ -17,7 +17,7 @@ Prije obrane:
 | 6 | Kategorije | CMS → Kategorije: dodaj, preimenuj, pokušaj obrisati korištenu (409) | Strani ključ bez kaskade. |
 | 7 | Korisnici i ograničenja | Administracija → Korisnici: korisnika promoviraj u urednika, deaktiviraj ga dok je prijavljen u drugom pregledniku | `AccountStatusFilter` i `session_version`: otvorena sesija odmah prestaje vrijediti. |
 | 8 | Vlastiti API | `curl -u admin@salon.local:LOZINKA http://localhost:5173/api/admin/users`, zatim isti poziv bez `-u` (401) i kao urednik (403) | HTTP Basic za API klijente; OpenAPI i JSON Schema (`npm run check:api`). |
-| 9 | Baza i kod | ER dijagram, migracije V1–V12, `demo_seed.sql`; struktura paketa `booking`, `cms`, `admin`, `security`, `calendar` | Exclusion constraint protiv dvostrukih termina, pravila brisanja, transakcije. |
+| 9 | Baza i kod | pgAdmin: server „Atelje (lokalno)” → baza `salon` → Schemas → public → Tables (npr. `appointments`, `google_calendar_queue`); desni klik na bazu → **ERD For Database**. ER dijagram, migracije V1–V13, `demo_seed.sql`; struktura paketa `booking`, `cms`, `admin`, `security`, `calendar` | Exclusion constraint protiv dvostrukih termina, pravila brisanja, transakcije. |
 | 10 | Mobilni prikaz | DevTools, širina 390 px | Responzivni CSS bez okvira. |
 
 ## Tok podataka (primjer za objašnjenje)

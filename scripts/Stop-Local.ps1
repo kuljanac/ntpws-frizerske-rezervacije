@@ -1,3 +1,5 @@
+# Zaustavlja frontend i backend koje je pokrenuo Start-Local.ps1 (samo procese zapisane u processes.json)
+# te PostgreSQL (.\salon.cmd zaustavi). Podaci u bazi ostaju sačuvani.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 Initialize-LocalTools
 foreach ($name in @('frontend', 'backend')) {

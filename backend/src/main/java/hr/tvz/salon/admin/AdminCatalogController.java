@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Read endpoints for the admin editor. Public catalog endpoints intentionally
  * expose only active records; the admin editor must see inactive records too.
+ *
+ * <p>Popisi za administraciju (samo ADMIN): sve usluge i frizeri uključujući neaktivne, dodjele usluga
+ * frizerima i tjedno radno vrijeme. Izmjene istih podataka radi {@link AdminController}.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -60,6 +63,7 @@ public class AdminCatalogController {
         );
     }
 
+    // JSON oblici redaka koje administracija prikazuje.
     public record ServiceRow(Long id, String name, String description, int durationMinutes,
                              BigDecimal priceEur, boolean active) {}
     public record EmployeeRow(Long id, String displayName, boolean active) {}

@@ -6,6 +6,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Javni endpoint {@code GET /api/site-text}: vraća sve tekstove sučelja iz tablice {@code site_text}
+ * kao JSON objekt ključ → vrijednost, poredan po ključu. React ga učita jednom pri pokretanju
+ * ({@code main.jsx}), pa natpisi i poruke žive u bazi, a ne u JavaScript kodu. Iz iste tablice
+ * {@code ApiErrorHandler} čita poruke pogrešaka.
+ */
 @RestController
 public class SiteTextController {
     private final JdbcTemplate jdbc;

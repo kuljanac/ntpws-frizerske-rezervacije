@@ -1,3 +1,4 @@
+// Stranica O projektu, profil prijavljenog korisnika (prikazno ime), promjena lozinke i nazivi uloga za prikaz.
 import { text } from './site-text.js'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -18,6 +19,7 @@ export function AboutPage() {
   </section>
 }
 
+// Profil: mijenja se samo prikazno ime (PUT /auth/me); e-mail i uloga samo se prikazuju.
 export function ProfilePage({ session, setSession }) {
   const action = useAction()
   const [name, setName] = useState(session.account.displayName ?? '')
@@ -52,6 +54,7 @@ export function ProfilePage({ session, setSession }) {
   </section>
 }
 
+// Promjena lozinke (PUT /auth/password). Poslužitelj zatim odjavljuje ostale sesije tog računa, a ova ostaje.
 function PasswordForm() {
   const action = useAction()
   const [fieldErrors, setFieldErrors] = useState({})

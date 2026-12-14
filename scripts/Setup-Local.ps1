@@ -1,3 +1,7 @@
+# Priprema lokalne instalacije i ponovna izgradnja (.\salon.cmd pripremi; prvi put .\scripts\Setup-Local.ps1).
+# Preuzima alate, pri prvom pokretanju generira lozinke i kreira PostgreSQL klaster, priprema baze salon
+# i salon_test te gradi backend (Maven, bez testova) i frontend (npm ci, vite build).
+# Pokrenuti prvi put i nakon promjene koda; Start-All.ps1 (.\salon.cmd) ga sam poziva kad je kod noviji od izgradnje.
 . (Join-Path $PSScriptRoot 'Local-Environment.ps1')
 & (Join-Path $PSScriptRoot 'Install-LocalTools.ps1')
 Initialize-LocalTools

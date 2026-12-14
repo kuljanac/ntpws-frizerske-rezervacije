@@ -1,10 +1,12 @@
+// Administracija (samo ADMIN): kartice za usluge, frizere, raspored i dodjele, odsutnosti, rezervacije,
+// korisnike i stanje Google Calendara. Svi pozivi idu na /api/admin, gdje poslužitelj provjerava ulogu.
 import { text } from './site-text.js'
 import { useState } from 'react'
 import { api, withQuery } from './api.js'
 import { useAction, useQuery } from './hooks.js'
 import { roles } from './project.jsx'
 import { formatDateTime, formatPrice, formatTime, salonDateTime } from './time.js'
-import { EmployeeSelect, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
+import { ConfirmButton, EmployeeSelect, ErrorMessage, Field, Pagination, QueryFeedback } from './ui.jsx'
 
 const tabs = () => [
   ['services', text("admin.usluge")], ['employees', text("admin.frizeri")], ['schedule', text("admin.raspored_i_dodjele")],
@@ -14,6 +16,7 @@ const tabs = () => [
 const weekdays = () => [text("admin.ponedjeljak"), text("admin.utorak"), text("admin.srijeda"), text("admin.cetvrtak"), text("admin.petak"), text("admin.subota"), text("admin.nedjelja")]
 const statuses = () => ({ PENDING: text("admin.na_cekanju"), CONFIRMED: text("admin.potvrdena"), CANCELLED: text("admin.otkazana"), COMPLETED: text("admin.dovrsena") })
 
+// Odabrana kartica prikazuje jedan panel; svaki panel sam dohvaća svoje podatke.
 export function AdminPage({ account }) {
   const [tab, setTab] = useState('services')
   return <div className="container page">
@@ -33,6 +36,8 @@ export function AdminPage({ account }) {
   </div>
 }
 
+// Zajednička kuka panela: mutate() šalje izmjenu na /api/admin, a povećanje revision osvježava popise.
+// data može biti funkcija, pa se pogreška pri pripremi tijela (npr. neispravno vrijeme) prikaže kao pogreška akcije.
 function useAdmin() {
   const [revision, setRevision] = useState(0)
   const [message, setMessage] = useState('')
@@ -58,6 +63,8 @@ function MutationFeedback({ state }) {
   </>
 }
 
+// Usluge (services) ili frizeri: dodavanje, uređivanje i deaktivacija. Isti obrazac služi za novi i postojeći
+// zapis; promjena key-a obrasca vraća ga u početno stanje nakon spremanja.
 function CatalogPanel({ services = false }) {
   const [editing, setEditing] = useState(null)
   const [formVersion, setFormVersion] = useState(0)
@@ -110,20 +117,18 @@ function CatalogPanel({ services = false }) {
         <div className="actions">
           <button type="button" className="button secondary small" disabled={state.pending}
             onClick={() => setEditing(item)}>{text("admin.uredi")}</button>
-          {item.active && <button type="button" className="button danger small" disabled={state.pending}
-            onClick={() => {
-              if (window.confirm(text("admin.deaktivirati_ovaj_zapis"))) {
-                state.mutate(path + '/' + item.id, 'DELETE', undefined, text("admin.zapis_je_deaktiviran"), () => {
-                  if (editing?.id === item.id) setEditing(null)
-                })
-              }
-            }}>{text("admin.deaktiviraj")}</button>}
+          {item.active && <ConfirmButton className="button danger small" disabled={state.pending}
+            question={text("admin.deaktivirati_ovaj_zapis")} detail={item.name || item.displayName}
+            onConfirm={() => state.mutate(path + '/' + item.id, 'DELETE', undefined, text("admin.zapis_je_deaktiviran"), () => {
+              if (editing?.id === item.id) setEditing(null)
+            })}>{text("admin.deaktiviraj")}</ConfirmButton>}
         </div>
       </div>)}
     </div>}
   </section>
 }
 
+// Za odabranog frizera: dodjela usluga koje radi i radno vrijeme za svaki dan u tjednu.
 function SchedulePanel() {
   const [employeeId, setEmployeeId] = useState('')
   const [serviceId, setServiceId] = useState('')
@@ -198,6 +203,7 @@ function SchedulePanel() {
   </section>
 }
 
+// Odsutnosti frizera. Vrijeme iz polja datetime-local tumači se u zoni salona (salonDateTime u time.js).
 function AbsencePanel() {
   const [employeeId, setEmployeeId] = useState('')
   const state = useAdmin()
@@ -236,17 +242,17 @@ function AbsencePanel() {
           <p>{formatDateTime(item.startsAt)} – {formatDateTime(item.endsAt)}</p>
           {item.reason && <p className="muted">{item.reason}</p>}
         </div>
-        <button type="button" className="button danger small" disabled={state.pending}
-          onClick={() => {
-            if (window.confirm(text("admin.ukloniti_ovu_odsutnost"))) {
-              state.mutate('/absences/' + item.id, 'DELETE', undefined, text("admin.odsutnost_je_uklonjena"))
-            }
-          }}>{text("admin.ukloni")}</button>
+        <ConfirmButton className="button danger small" disabled={state.pending}
+          question={text("admin.ukloniti_ovu_odsutnost")}
+          detail={formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)}
+          onConfirm={() => state.mutate('/absences/' + item.id, 'DELETE', undefined, text("admin.odsutnost_je_uklonjena"))}>
+          {text("admin.ukloni")}</ConfirmButton>
       </div>)}
     </div>}
   </section>
 }
 
+// Zadnjih 100 rezervacija s podacima klijenta, stanjem Google Calendara i otkazivanjem aktivnih.
 function BookingsPanel() {
   const state = useAdmin()
   const bookings = useQuery('/admin/bookings', { revision: state.revision })
@@ -269,17 +275,17 @@ function BookingsPanel() {
             {' · '}{statuses()[booking.status] || booking.status}</p>
           <CalendarState booking={booking} />
         </div>
-        {['PENDING', 'CONFIRMED'].includes(booking.status) && <button type="button" className="button danger small"
-          disabled={state.pending} onClick={() => {
-            if (window.confirm(text("admin.otkazati_rezervaciju"))) {
-              state.mutate('/bookings/' + booking.id + '/cancel', 'PUT', undefined, text("admin.rezervacija_je_otkazana"))
-            }
-          }}>{text("admin.otkazi")}</button>}
+        {['PENDING', 'CONFIRMED'].includes(booking.status) && <ConfirmButton className="button danger small"
+          disabled={state.pending} question={text("admin.otkazati_rezervaciju")}
+          detail={booking.customerName + ' · ' + formatDateTime(booking.startsAt)}
+          onConfirm={() => state.mutate('/bookings/' + booking.id + '/cancel', 'PUT', undefined, text("admin.rezervacija_je_otkazana"))}>
+          {text("admin.otkazi")}</ConfirmButton>}
       </div>)}
     </div>}
   </section>
 }
 
+// Stanje sinkronizacije jedne rezervacije: čeka u redu ili vrijeme sinkronizacije i poveznica na događaj.
 function CalendarState({ booking }) {
   if (booking.calendarPending) return <p className="muted">{text("admin.google_calendar_ceka_sinkronizaciju")}</p>
   if (!booking.calendarSyncedAt) return null
@@ -288,6 +294,8 @@ function CalendarState({ booking }) {
       {text("admin.otvori_dogadaj")}</a></>}</p>
 }
 
+// Korisnici: pretraga, filtri i straničenje, promjena uloge te aktivacija i deaktivacija. Vlastiti račun
+// nema kontrole, a poslužitelj bi takvu izmjenu ionako odbio (403).
 function UsersPanel({ ownId }) {
   const state = useAdmin()
   const [filters, setFilters] = useState({ q: '', role: '', active: '' })
@@ -302,11 +310,8 @@ function UsersPanel({ ownId }) {
   }
 
   function setActive(user, active) {
-    const question = active ? text("admin.aktivirati_racun") : text("admin.deaktivirati_racun_korisnik_ce_odmah_biti_odjavljen")
-    if (window.confirm(question + '\n' + user.email)) {
-      state.mutate('/users/' + user.id + '/active', 'PUT', { active },
-        active ? text("admin.racun_je_aktiviran") : text("admin.racun_je_deaktiviran"))
-    }
+    state.mutate('/users/' + user.id + '/active', 'PUT', { active },
+      active ? text("admin.racun_je_aktiviran") : text("admin.racun_je_deaktiviran"))
   }
 
   return <section className="stack">
@@ -340,9 +345,10 @@ function UsersPanel({ ownId }) {
                 text("admin.uloga_je_promijenjena"))}>
               {Object.entries(roles()).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></Field>
-            <button type="button" className={user.active ? 'button danger small' : 'button secondary small'}
-              disabled={state.pending} onClick={() => setActive(user, !user.active)}>
-              {user.active ? text("admin.deaktiviraj") : text("admin.aktiviraj")}</button>
+            <ConfirmButton className={user.active ? 'button danger small' : 'button secondary small'}
+              disabled={state.pending} onConfirm={() => setActive(user, !user.active)} detail={user.email}
+              question={user.active ? text("admin.deaktivirati_racun_korisnik_ce_odmah_biti_odjavljen") : text("admin.aktivirati_racun")}>
+              {user.active ? text("admin.deaktiviraj") : text("admin.aktiviraj")}</ConfirmButton>
           </div>}
       </div>)}
     </div>}
@@ -350,6 +356,7 @@ function UsersPanel({ ownId }) {
   </section>
 }
 
+// Stanje reda za Google Calendar: zapisi na čekanju, ponovni pokušaji, zadnja uspješna sinkronizacija i zadnja pogreška.
 function CalendarPanel() {
   const [revision, setRevision] = useState(0)
   const status = useQuery('/admin/calendar/status', { revision })

@@ -15,6 +15,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
+/**
+ * Uključuje integraciju s Google Calendarom samo kad je {@code salon.google-calendar.enabled=true}
+ * (varijabla {@code GOOGLE_CALENDAR_ENABLED}). Tada uključuje i izvođenje {@code @Scheduled} zadataka
+ * ({@code @EnableScheduling}) i kreira {@link CalendarSyncWorker} s {@link GoogleCalendarClient}-om.
+ * HTTP klijent ima vremenska ograničenja: 3 s za spajanje i 4 s za čitanje odgovora, pa spor Google ne
+ * može zadržati radnika neograničeno. Kad je integracija isključena, okidač u bazi i dalje puni red
+ * {@code google_calendar_queue}, ali ga nitko ne obrađuje.
+ */
 @Configuration
 @EnableScheduling
 @ConditionalOnProperty(name = "salon.google-calendar.enabled", havingValue = "true")

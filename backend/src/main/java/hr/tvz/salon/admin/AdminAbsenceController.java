@@ -27,6 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * ADMIN-managed time off. An employee row lock serializes this operation
  * with BookingService.book, so a new booking cannot slip into a blocked period.
+ *
+ * <p>Odsutnosti frizera (npr. godišnji odmor) blokiraju njegove termine. Unos se izvodi u transakciji:
+ * zaključava redak frizera ({@code FOR UPDATE}) isto kao nova rezervacija, a razdoblje u kojem već postoje
+ * aktivne rezervacije odbija (409), jer ih administrator mora prvo otkazati. Razdoblje mora završiti nakon
+ * početka i trajati najviše 366 dana.
  */
 @RestController
 @Validated
@@ -97,6 +102,7 @@ public class AdminAbsenceController {
         }
     }
 
+    // JSON oblici zahtjeva i odgovora; vremena s pomakom (OffsetDateTime) pretvaraju se u Instant.
     public record AbsenceInput(@NotNull @Positive Long employeeId,
                                @NotNull OffsetDateTime startsAt,
                                @NotNull OffsetDateTime endsAt,

@@ -1,13 +1,21 @@
+// CMS uređivač obogaćenog teksta za vijesti (contentEditable) i uređivanje slike vijesti
+// (prijenos, zamjena i uklanjanje).
 import { text } from './site-text.js'
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
-import { ErrorMessage, Field, QueryFeedback } from './ui.jsx'
+import { ConfirmButton, ErrorMessage, Field, QueryFeedback } from './ui.jsx'
 
 const formatting = () => [
   [text("news-editor.podebljano"), 'bold'], [text("news-editor.kurziv"), 'italic'],
   [text("news-editor.popis"), 'insertUnorderedList'], [text("news-editor.numerirani_popis"), 'insertOrderedList'],
 ]
 
+/**
+ * Jednostavan uređivač obogaćenog teksta na contentEditable elementu. Gumbi koriste document.execCommand
+ * (podebljano, kurziv, popisi), a onMouseDown s preventDefault čuva označeni tekst dok se klikne gumb.
+ * Lijepljenje umeće samo običan tekst, a ispuštanje (drag and drop) je onemogućeno, pa u vijest ne ulazi
+ * tuđe oblikovanje. Sadržaj pri spremanju čita ArticleEditor (news.jsx) preko ref-a editor.
+ */
 export function RichTextEditor({ article, editor, disabled }) {
   const initial = useRef(article)
   useEffect(() => {
@@ -37,6 +45,8 @@ export function RichTextEditor({ article, editor, disabled }) {
   </div>
 }
 
+// Pregled slike u CMS-u: dohvaća je funkcijom api() kao Blob i prikazuje preko privremenog object URL-a,
+// koji se oslobađa (revokeObjectURL) kad se komponenta ukloni ili promijeni vijest.
 function ImagePreview({ id, alt }) {
   const [preview, setPreview] = useState({})
   useEffect(() => {
@@ -59,6 +69,8 @@ function ImagePreview({ id, alt }) {
     <QueryFeedback query={{ loading: !preview.error, error: preview.error }} />
 }
 
+// Prijenos ili zamjena slike (multipart FormData s poljima file i altText) i uklanjanje uz potvrdu.
+// Vrstu i veličinu slike konačno provjerava poslužitelj (NewsImage.read).
 export function ArticleImageEditor({ article, state, close }) {
   const path = '/articles/' + article.id + '/image'
 
@@ -77,12 +89,10 @@ export function ArticleImageEditor({ article, state, close }) {
       <p className="muted">{text("news-editor.najvise_2_mb_i_8_megapiksela")}</p>
       <div className="actions">
         <button className="button" disabled={state.pending}>{article.hasImage ? text("news-editor.zamijeni_sliku") : text("news-editor.prenesi_sliku")}</button>
-        {article.hasImage && <button type="button" className="button danger" disabled={state.pending}
-          onClick={() => {
-            if (window.confirm(text("news-editor.ukloniti_sliku_s_ove_vijesti"))) {
-              state.mutate(path, 'DELETE', undefined, text("news-editor.slika_je_uklonjena"))
-            }
-          }}>{text("news-editor.ukloni_sliku")}</button>}
+        {article.hasImage && <ConfirmButton className="button danger" disabled={state.pending}
+          question={text("news-editor.ukloniti_sliku_s_ove_vijesti")} detail={article.title}
+          onConfirm={() => state.mutate(path, 'DELETE', undefined, text("news-editor.slika_je_uklonjena"))}>
+          {text("news-editor.ukloni_sliku")}</ConfirmButton>}
         <button type="button" className="button secondary" onClick={close}>{text("news-editor.zatvori")}</button>
       </div>
     </form>

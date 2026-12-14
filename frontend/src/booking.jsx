@@ -1,13 +1,16 @@
+// Javni dio rezervacija: početna stranica (usluge, frizeri, novosti), obrazac za rezervaciju, potvrda s
+// privatnom poveznicom i stranica Moja rezervacija za promjenu ili otkazivanje termina bez računa.
 import { text } from './site-text.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, tokenFromLink, withQuery } from './api.js'
 import { useAction, useQuery } from './hooks.js'
 import { LatestNews } from './news.jsx'
-import { formatDateTime, formatPrice, formatTime, today } from './time.js'
-import { EmployeeSelect, ErrorMessage, Field, QueryFeedback, SlotPicker } from './ui.jsx'
+import { formatDateTime, formatPrice, formatTime, nextDay, salonDate, today } from './time.js'
+import { ConfirmButton, EmployeeSelect, ErrorMessage, Field, QueryFeedback, SlotPicker } from './ui.jsx'
 import salon from './assets/salon.webp'
 
+// Početna stranica. Odabrana usluga čuva se ovdje da poveznica na kartici usluge odmah popuni obrazac.
 export function HomePage({ email }) {
   const services = useQuery('/services')
   const team = useQuery('/employees')
@@ -56,6 +59,12 @@ export function HomePage({ email }) {
   </>
 }
 
+/**
+ * Obrazac rezervacije: usluga, zatim frizer koji je radi, datum, slobodan termin i podaci klijenta.
+ * Odabrani frizer i termin vrijede samo za uslugu i upit uz koje su odabrani, pa promjena usluge ili
+ * datuma poništava stari odabir. Ako poslužitelj odbije rezervaciju (409 zauzet termin, 400 ili 404),
+ * odabir se briše, a termini se dohvaćaju ponovno (revision + 1). E-mail prijavljenog korisnika je predložen.
+ */
 function BookingForm({ services, serviceId, setServiceId, email }) {
   const [employee, setEmployee] = useState({ id: '', service: '' })
   const [date, setDate] = useState(today)
@@ -118,7 +127,8 @@ function BookingForm({ services, serviceId, setServiceId, email }) {
     <ErrorMessage error={services.error || employees.error} />
     {employees.data?.length === 0 && <p className="muted">{text("booking.za_tu_uslugu_trenutacno_nema_dostupnih_frizera")}</p>}
     {slotsPath && <fieldset disabled={action.pending}>
-      <SlotPicker query={slots} selected={start} onSelect={(value) => setChosen({ path: slotsPath, start: value })} />
+      <SlotPicker query={slots} selected={start} onSelect={(value) => setChosen({ path: slotsPath, start: value })}
+        onNextDay={() => { setDate(nextDay(date)); setChosen(null) }} />
     </fieldset>}
     {slotsPath && <fieldset className="form-grid columns-3" disabled={action.pending}>
       <Field label={text("booking.ime_i_prezime")}><input name="customerName" autoComplete="name" maxLength={160} required /></Field>
@@ -135,10 +145,14 @@ function BookingForm({ services, serviceId, setServiceId, email }) {
   </form>
 }
 
+// Potvrda s privatnom poveznicom. Token je u dijelu adrese iza znaka # (fragment), koji preglednik ne šalje
+// poslužitelju. Kopiranje koristi međuspremnik, a ako on nije dostupan, označi tekst poveznice.
 function BookingConfirmation({ booking, reset }) {
   const [copied, setCopied] = useState(false)
+  const panel = useRef(null)
   const fragment = 'token=' + encodeURIComponent(booking.manageToken)
   const link = window.location.origin + '/upravljanje#' + fragment
+  useEffect(() => { panel.current.scrollIntoView({ block: 'nearest' }) }, [])
 
   async function copy(event) {
     const input = event.currentTarget.previousElementSibling
@@ -151,7 +165,7 @@ function BookingConfirmation({ booking, reset }) {
     }
   }
 
-  return <div className="panel stack">
+  return <div className="panel stack" ref={panel}>
     <div role="status">
       <h3>{text("booking.rezervacija_je_potvrdena")}</h3>
       <p>{formatDateTime(booking.startsAt)} – {formatTime(booking.endsAt)}</p>
@@ -169,6 +183,8 @@ function BookingConfirmation({ booking, reset }) {
   </div>
 }
 
+// Stranica Moja rezervacija. Token čita iz fragmenta adrese (#token=…) ili iz zalijepljene poveznice, a
+// fragment zatim uklanja iz adresne trake (navigate s replace: true), pa token ne ostaje vidljiv u adresi.
 export function ManageBooking() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -201,8 +217,13 @@ export function ManageBooking() {
   </div>
 }
 
+/**
+ * Detalji rezervacije dohvaćeni tokenom (POST /bookings/manage, token u tijelu) te promjena termina i
+ * otkazivanje. Novi termini nude se od datuma rezervacije, ili od danas ako je taj datum prošao. Nakon
+ * pokušaja promjene termini se osvježavaju (revision), a otkazivanje traži potvrdu (ConfirmButton).
+ */
 function ManageDetails({ token, reset }) {
-  const [date, setDate] = useState(today)
+  const [chosenDate, setDate] = useState(null)
   const [start, setStart] = useState('')
   const [updated, setUpdated] = useState(null)
   const [cancelled, setCancelled] = useState(false)
@@ -211,6 +232,8 @@ function ManageDetails({ token, reset }) {
   const action = useAction()
   const query = useQuery('/bookings/manage', { method: 'POST', body: { token } })
   const booking = updated || query.data
+  const bookingDate = booking ? salonDate(booking.startsAt) : today()
+  const date = chosenDate ?? (bookingDate > today() ? bookingDate : today())
   const slots = useQuery(booking && date && !cancelled ? '/bookings/manage/availability' : null,
     { method: 'POST', body: { token, date }, revision })
 
@@ -229,7 +252,6 @@ function ManageDetails({ token, reset }) {
   }
 
   function cancel() {
-    if (!window.confirm(text("booking.zelite_li_otkazati_rezervaciju"))) return
     action.run(async () => {
       await api('/bookings/manage/cancel', { method: 'POST', body: { token } })
       setCancelled(true)
@@ -249,12 +271,16 @@ function ManageDetails({ token, reset }) {
           <fieldset disabled={action.pending}>
             <Field label={text("booking.novi_datum")}><input type="date" min={today()} value={date} required
               onChange={(event) => { setDate(event.target.value); setStart(''); setMessage('') }} /></Field>
-            <SlotPicker query={slots} selected={start} onSelect={setStart} />
+            <SlotPicker query={slots} selected={start} onSelect={setStart}
+              onNextDay={() => { setDate(nextDay(date)); setStart(''); setMessage('') }} />
           </fieldset>
           <div className="actions">
             <button className="button" disabled={action.pending || !start ||
               new Date(start).valueOf() === new Date(booking.startsAt).valueOf()}>{text("booking.promijeni_termin")}</button>
-            <button type="button" className="button danger" disabled={action.pending} onClick={cancel}>{text("booking.otkazi_rezervaciju")}</button>
+            <ConfirmButton className="button danger" disabled={action.pending} onConfirm={cancel}
+              question={text("booking.zelite_li_otkazati_rezervaciju")}
+              detail={booking.serviceName + ' · ' + formatDateTime(booking.startsAt)}>
+              {text("booking.otkazi_rezervaciju")}</ConfirmButton>
           </div>
         </form>
         {message && <p className="notice" role="status">{message}</p>}
